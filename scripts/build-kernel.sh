@@ -6,10 +6,8 @@ need_commands java python3 patch
 [[ -x "${KERNEL_DIR}/build_shusky.sh" ]] || die "build_shusky.sh not found; run scripts/sync-kernel.sh first"
 cd "${KERNEL_DIR}" || die "cannot enter kernel tree: ${KERNEL_DIR}"
 ./build_shusky.sh \
-  --kernel_package=@//aosp \
-  --use_prebuilt_gki=false \
-  --use_signed_prebuilts=false \
-  --download_prebuilt_gki_fips140=false \
+  --config=use_source_tree_aosp \
+  --config=no_download_gki_fips140 \
   --jobs="${BUILD_JOBS}" \
   --local_ram_resources=4096
 for image in boot.img dtbo.img vendor_kernel_boot.img system_dlkm.img vendor_dlkm.img; do

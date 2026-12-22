@@ -46,9 +46,9 @@ export PATH="$HOME/bin:$PATH"
 
 The sync script verifies the top-level manifest against `KERNEL_MANIFEST_REVISION` and writes a fully resolved manifest to `workdir/kernel-pinned.xml` after a successful sync. The build script applies the two kernel patches, installs `halium.config`, builds the local AOSP kernel with Kleaf and checks for the expected images in `out/shusky/dist`.
 
-The build uses `--kernel_package=@//aosp` together with `--use_prebuilt_gki=false` and `--use_signed_prebuilts=false`, so the kernel and its headers are built from source instead of downloaded as prebuilt artifacts. This takes longer and requires more build resources, but avoids the obsolete GKI downloads that returned HTTP 404 during external attempts.
+The build uses `--config=use_source_tree_aosp` and `--config=no_download_gki_fips140`. The first configuration selects `@//aosp` and disables prebuilt and signed GKI artifacts through `device.bazelrc`; the second disables the optional prebuilt FIPS module. Do not replace the first configuration with command-line `--use_prebuilt_gki=false`: the Kleaf wrapper interprets that as a build number and enables the prebuilt download instead.
 
-The build also passes `--download_prebuilt_gki_fips140=false`. AOSP documents `fips140.ko` as optional and intended only for FIPS 140-3 certification, which this Ubuntu Touch port does not claim. These flags do not prove boot or storage compatibility; UFS, inline crypto and general boot behavior still require on-device validation.
+External attempts returned HTTP 404 for prebuilt FIPS and GKI artifacts. Building from source takes longer and requires more resources, but avoids those obsolete downloads. AOSP documents `fips140.ko` as optional and intended only for FIPS 140-3 certification, which this port does not claim. Boot, UFS, inline crypto and general hardware behavior still require on-device validation.
 
 ## Halium and LineageOS
 

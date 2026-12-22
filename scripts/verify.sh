@@ -41,14 +41,14 @@ for project in projects:
         raise SystemExit(f'unpinned project revision: {project.attrib}')
 build_kernel = (root / 'scripts/build-kernel.sh').read_text()
 required_build_flags = [
-    '--kernel_package=@//aosp',
-    '--use_prebuilt_gki=false',
-    '--use_signed_prebuilts=false',
-    '--download_prebuilt_gki_fips140=false',
+    '--config=use_source_tree_aosp',
+    '--config=no_download_gki_fips140',
 ]
 for flag in required_build_flags:
     if flag not in build_kernel:
         raise SystemExit(f'missing required kernel build flag: {flag}')
+if '--use_prebuilt_gki=false' in build_kernel:
+    raise SystemExit('do not pass --use_prebuilt_gki=false through the Kleaf wrapper')
 with (root / 'REUSE.toml').open('rb') as handle:
     reuse = tomllib.load(handle)
 if reuse.get('version') != 1 or not reuse.get('annotations'):

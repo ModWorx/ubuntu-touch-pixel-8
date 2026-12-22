@@ -10,7 +10,7 @@ Date: 2026-12-22
 | Kernel patch validation against current AOSP raw files | Passed: both patches applied cleanly in a dry-run against Gitiles raw files retrieved on 2026-12-22 |
 | Kernel source synchronization | Blocked before sync: Repo bootstrap received HTTP 403 from `gerrit.googlesource.com/git-repo` |
 | Halium source synchronization | Not started because the same Repo bootstrap is required |
-| Kernel compilation | Two external attempts stopped during Bazel analysis because prebuilt `fips140.ko` and GKI header URLs returned HTTP 404; source-only build flags are now added and a rerun is pending |
+| Kernel compilation | Three external attempts stopped on prebuilt artifact HTTP 404s; the Kleaf wrapper’s handling of `--use_prebuilt_gki=false` was identified and the official bazelrc source configurations are now used, with a rerun pending |
 | Halium/LineageOS compilation | Not run |
 | Flashable image | Not produced |
 | Physical Pixel 8 test | Not run |
