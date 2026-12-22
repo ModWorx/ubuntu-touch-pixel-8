@@ -10,7 +10,7 @@ Date: 2026-12-22
 | Kernel patch validation against current AOSP raw files | Passed: both patches applied cleanly in a dry-run against Gitiles raw files retrieved on 2026-12-22 |
 | Kernel source synchronization | Blocked before sync: Repo bootstrap received HTTP 403 from `gerrit.googlesource.com/git-repo` |
 | Halium source synchronization | Not started because the same Repo bootstrap is required |
-| Kernel compilation | Three external attempts stopped on prebuilt artifact HTTP 404s; the Kleaf wrapper’s handling of `--use_prebuilt_gki=false` was identified and the official bazelrc source configurations are now used, with a rerun pending |
+| Kernel compilation | The external source build progressed past prebuilt downloads and started compiling, then stopped because the fragment requested `CONFIG_MEMCG_SWAP`, which the pinned Linux 6.1 kernel no longer declares. The fragment now uses `CONFIG_MEMCG=y` and `CONFIG_SWAP=y`, with a rerun pending |
 | Halium/LineageOS compilation | Not run |
 | Flashable image | Not produced |
 | Physical Pixel 8 test | Not run |

@@ -49,6 +49,16 @@ for flag in required_build_flags:
         raise SystemExit(f'missing required kernel build flag: {flag}')
 if '--use_prebuilt_gki=false' in build_kernel:
     raise SystemExit('do not pass --use_prebuilt_gki=false through the Kleaf wrapper')
+halium_options = dict(
+    line.split('=', 1)
+    for line in (root / 'kernel/halium.config').read_text().splitlines()
+    if line.startswith('CONFIG_')
+)
+if 'CONFIG_MEMCG_SWAP' in halium_options:
+    raise SystemExit('CONFIG_MEMCG_SWAP is not declared by the pinned Linux 6.1 kernel')
+for option in ('CONFIG_MEMCG', 'CONFIG_SWAP'):
+    if halium_options.get(option) != 'y':
+        raise SystemExit(f'missing required kernel config option: {option}=y')
 with (root / 'REUSE.toml').open('rb') as handle:
     reuse = tomllib.load(handle)
 if reuse.get('version') != 1 or not reuse.get('annotations'):

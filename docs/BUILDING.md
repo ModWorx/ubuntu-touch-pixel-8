@@ -50,6 +50,8 @@ The build uses `--config=use_source_tree_aosp` and `--config=no_download_gki_fip
 
 External attempts returned HTTP 404 for prebuilt FIPS and GKI artifacts. Building from source takes longer and requires more resources, but avoids those obsolete downloads. AOSP documents `fips140.ko` as optional and intended only for FIPS 140-3 certification, which this port does not claim. Boot, UFS, inline crypto and general hardware behavior still require on-device validation.
 
+The pinned Linux 6.1 kernel no longer declares `CONFIG_MEMCG_SWAP`; swap tracking is integrated into the memory controller. The fragment therefore combines `CONFIG_MEMCG=y` with `CONFIG_SWAP=y` instead of requesting the removed symbol.
+
 ## Halium and LineageOS
 
 ```bash
