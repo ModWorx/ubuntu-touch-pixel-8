@@ -7,6 +7,8 @@ need_commands java python3 patch
 cd "${KERNEL_DIR}" || die "cannot enter kernel tree: ${KERNEL_DIR}"
 ./build_shusky.sh \
   --kernel_package=@//aosp \
+  --use_prebuilt_gki=false \
+  --use_signed_prebuilts=false \
   --download_prebuilt_gki_fips140=false \
   --jobs="${BUILD_JOBS}" \
   --local_ram_resources=4096

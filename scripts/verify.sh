@@ -40,8 +40,15 @@ for project in projects:
     if not re.fullmatch(r'[0-9a-f]{40}', revision):
         raise SystemExit(f'unpinned project revision: {project.attrib}')
 build_kernel = (root / 'scripts/build-kernel.sh').read_text()
-if '--download_prebuilt_gki_fips140=false' not in build_kernel:
-    raise SystemExit('the optional prebuilt fips140 download must be disabled')
+required_build_flags = [
+    '--kernel_package=@//aosp',
+    '--use_prebuilt_gki=false',
+    '--use_signed_prebuilts=false',
+    '--download_prebuilt_gki_fips140=false',
+]
+for flag in required_build_flags:
+    if flag not in build_kernel:
+        raise SystemExit(f'missing required kernel build flag: {flag}')
 with (root / 'REUSE.toml').open('rb') as handle:
     reuse = tomllib.load(handle)
 if reuse.get('version') != 1 or not reuse.get('annotations'):
