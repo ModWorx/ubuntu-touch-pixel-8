@@ -15,8 +15,18 @@ apply_patch() {
     fi
 }
 
-apply_patch "${REPO_ROOT}/patches/kernel/0001-shusky-add-halium-defconfig.patch"
+shusky_build="${KERNEL_DIR}/private/devices/google/shusky/BUILD.bazel"
+if grep -q 'name = "halium_defconfig"' "${shusky_build}"; then
+    printf 'Already applied: %s\n' "${REPO_ROOT}/patches/kernel/0001-shusky-add-halium-defconfig.patch"
+else
+    apply_patch "${REPO_ROOT}/patches/kernel/0001-shusky-add-halium-defconfig.patch"
+fi
 apply_patch "${REPO_ROOT}/patches/kernel/0002-zuma-add-hci-vhci-module.patch"
+if grep -q 'name = "halium_defconfig"' "${shusky_build}"; then
+    printf 'Already applied: %s\n' "${REPO_ROOT}/patches/kernel/0003-shusky-export-halium-defconfig.patch"
+else
+    apply_patch "${REPO_ROOT}/patches/kernel/0003-shusky-export-halium-defconfig.patch"
+fi
 install -m 0644 "${REPO_ROOT}/kernel/halium.config" "${KERNEL_DIR}/private/devices/google/shusky/halium.config"
-grep -q '"halium.config"' "${KERNEL_DIR}/private/devices/google/shusky/BUILD.bazel"
+grep -q 'name = "halium_defconfig"' "${shusky_build}"
 grep -q '"drivers/bluetooth/hci_vhci.ko"' "${KERNEL_DIR}/private/devices/google/zuma/constants.bzl"

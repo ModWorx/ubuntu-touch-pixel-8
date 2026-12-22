@@ -5,12 +5,12 @@ Date: 2026-12-22
 | Item | State |
 | --- | --- |
 | Clean source manifests and initial revision pins | Implemented |
-| Original-project and kernel-patch licensing | Implemented; `reuse lint` passed with license and copyright information for 24/24 files |
+| Original-project and kernel-patch licensing | Implemented; `reuse lint` passed with license and copyright information for 25/25 files |
 | Static manifest, shell and patch validation | Passed: `scripts/verify.sh`, including ShellCheck and patch fixtures |
-| Kernel patch validation against current AOSP raw files | Passed: both patches applied cleanly in a dry-run against Gitiles raw files retrieved on 2026-12-22 |
+| Kernel patch validation against current AOSP raw files | Passed: all three patches applied cleanly in sequence against the Gitiles raw fixture retrieved on 2026-12-22 |
 | Kernel source synchronization | Blocked before sync: Repo bootstrap received HTTP 403 from `gerrit.googlesource.com/git-repo` |
 | Halium source synchronization | Not started because the same Repo bootstrap is required |
-| Kernel compilation | The external source build progressed past prebuilt downloads and started compiling, then stopped because the fragment requested `CONFIG_MEMCG_SWAP`, which the pinned Linux 6.1 kernel no longer declares. The fragment now uses `CONFIG_MEMCG=y` and `CONFIG_SWAP=y`, with a rerun pending |
+| Kernel compilation | The external source build passed the fragment check and compiled the base kernel, then `modpost` reported missing user-namespace exports in the mixed kernel. The Halium fragment is now applied to both base and device kernels, export trimming and the obsolete stock-KMI strict comparison are disabled, with a rerun pending |
 | Halium/LineageOS compilation | Not run |
 | Flashable image | Not produced |
 | Physical Pixel 8 test | Not run |

@@ -44,13 +44,15 @@ export PATH="$HOME/bin:$PATH"
 ./scripts/build-kernel.sh
 ```
 
-The sync script verifies the top-level manifest against `KERNEL_MANIFEST_REVISION` and writes a fully resolved manifest to `workdir/kernel-pinned.xml` after a successful sync. The build script applies the two kernel patches, installs `halium.config`, builds the local AOSP kernel with Kleaf and checks for the expected images in `out/shusky/dist`.
+The sync script verifies the top-level manifest against `KERNEL_MANIFEST_REVISION` and writes a fully resolved manifest to `workdir/kernel-pinned.xml` after a successful sync. The build script applies the three kernel patches, installs `halium.config`, builds the local AOSP kernel with Kleaf and checks for the expected images in `out/shusky/dist`.
 
 The build uses `--config=use_source_tree_aosp` and `--config=no_download_gki_fips140`. The first configuration selects `@//aosp` and disables prebuilt and signed GKI artifacts through `device.bazelrc`; the second disables the optional prebuilt FIPS module. Do not replace the first configuration with command-line `--use_prebuilt_gki=false`: the Kleaf wrapper interprets that as a build number and enables the prebuilt download instead.
 
 External attempts returned HTTP 404 for prebuilt FIPS and GKI artifacts. Building from source takes longer and requires more resources, but avoids those obsolete downloads. AOSP documents `fips140.ko` as optional and intended only for FIPS 140-3 certification, which this port does not claim. Boot, UFS, inline crypto and general hardware behavior still require on-device validation.
 
 The pinned Linux 6.1 kernel no longer declares `CONFIG_MEMCG_SWAP`; swap tracking is integrated into the memory controller. The fragment therefore combines `CONFIG_MEMCG=y` with `CONFIG_SWAP=y` instead of requesting the removed symbol.
+
+The `--defconfig_fragment` option applies the same Halium configuration to the base GKI and mixed device kernels, preventing configuration-dependent module symbol mismatches. `--notrim` preserves exports needed by the custom kernel and its modules. `--nokmi_symbol_list_strict_mode` disables only the comparison with the stock Pixel KMI symbol list, which no longer matches this intentionally customized base kernel; the separate KMI violations check remains enabled.
 
 ## Halium and LineageOS
 

@@ -43,6 +43,9 @@ build_kernel = (root / 'scripts/build-kernel.sh').read_text()
 required_build_flags = [
     '--config=use_source_tree_aosp',
     '--config=no_download_gki_fips140',
+    '--defconfig_fragment=//private/devices/google/shusky:halium_defconfig',
+    '--notrim',
+    '--nokmi_symbol_list_strict_mode',
 ]
 for flag in required_build_flags:
     if flag not in build_kernel:

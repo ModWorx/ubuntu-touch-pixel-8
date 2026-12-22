@@ -79,3 +79,8 @@ SPDX-License-Identifier = "GPL-2.0-or-later"
 path = "patches/kernel/0002-zuma-add-hci-vhci-module.patch"
 SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
 SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
+path = "patches/kernel/0003-shusky-export-halium-defconfig.patch"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
