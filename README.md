@@ -1,20 +1,31 @@
-# ubuntu-touch-pixel-8
-An experimental community porting project for Ubuntu Touch on the Google Pixel 8 (shiba).
+# Ubuntu Touch for Google Pixel 8 (shiba)
 
-Status
-This project is in an early development stage. It does not yet provide a tested or installable Ubuntu Touch image. The Pixel 8 is not an officially supported Ubuntu Touch device.
+An experimental community porting project for Ubuntu Touch on the Google Pixel 8 (`shiba`).
 
-The intended implementation uses upstream UBports/Ubuntu Touch, Halium and LineageOS sources, with device-specific configuration and patches maintained separately.
+## Current state
 
-Development goals
-Create a reproducible build process for the Pixel 8.
-Document required kernel, boot-image and vendor changes.
-Keep proprietary firmware and binary blobs out of the source repository.
-Record hardware validation results and remaining issues.
-Display, touch, audio, camera, sensors, Wi-Fi, Bluetooth, cellular connectivity, GPS and power management all require on-device validation.
+This repository contains a clean, source-only port setup using Halium 16, LineageOS 23.2 and Google’s `android-gs-shusky-6.1-android16` kernel manifest. It does **not** contain a tested or installable Ubuntu Touch image. The Pixel 8 is not an officially supported Ubuntu Touch device.
 
-Safety
-Do not flash experimental images on a primary device. Unlocking the bootloader erases user data. Pixel firmware anti-rollback protection can prevent older images from booting. Never relock the bootloader while custom images are installed.
+The first full build attempt in the authoring sandbox was blocked before source synchronization because `gerrit.googlesource.com/git-repo` returned HTTP 403. Compilation and hardware validation therefore remain incomplete. See [docs/STATUS.md](docs/STATUS.md) for the exact validation state.
 
-License
-No license has been selected for this repository yet. Upstream components retain their respective licenses. Until a LICENSE file and third-party license notices are added, no reuse of the original code in this repository should be assumed.
+## Build definitions
+
+- `manifests/shiba.xml` adds the generic Halium arm64 target and pinned Pixel 8/LineageOS projects.
+- `kernel/halium.config` enables the initial namespace, cgroup, AppArmor and Bluetooth requirements.
+- `patches/kernel/` integrates that fragment and the `hci_vhci` module into Google’s Kleaf build.
+- `scripts/` provides environment checks, source synchronization, patching and build entry points.
+- `tests/` and `scripts/verify.sh` validate manifests, licenses, patch application and the absence of binary artifacts.
+
+See [docs/BUILDING.md](docs/BUILDING.md) for prerequisites and commands. Builds require large downloads, substantial disk space and access to Google, GitHub and GitLab source hosts.
+
+## Proprietary vendor files
+
+No proprietary firmware or vendor blobs are included or downloaded automatically. Building Pixel vendor images requires an authorized `vendor/google/shiba` tree supplied by the builder. Set `SKIP_VENDOR=1` to attempt only the generic Halium system image.
+
+## Safety
+
+Do not flash experimental images on a primary device. Unlocking the bootloader erases user data. Pixel firmware anti-rollback protection can prevent older images from booting. Never relock the bootloader while custom images are installed. No flashing instructions are provided until a packaged image exists and has been tested.
+
+## License
+
+Original scripts, manifests, tests and documentation are licensed under **Apache-2.0**. Kernel-related patches and the kernel configuration fragment retain the GPL terms documented in [docs/LICENSING.md](docs/LICENSING.md) and [REUSE.toml](REUSE.toml). Upstream components retain their respective licenses. No proprietary firmware is included.

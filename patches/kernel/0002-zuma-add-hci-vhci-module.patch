@@ -1,0 +1,11 @@
+diff --git a/private/devices/google/zuma/constants.bzl b/private/devices/google/zuma/constants.bzl
+--- a/private/devices/google/zuma/constants.bzl
++++ b/private/devices/google/zuma/constants.bzl
+@@ -20,6 +20,7 @@
+ 
+ ZUMA_MODULE_OUTS = [
+     # keep sorted
++    "drivers/bluetooth/hci_vhci.ko",
+     "drivers/gpu/drm/display/drm_display_helper.ko",
+     "drivers/i2c/i2c-dev.ko",
+     "drivers/misc/eeprom/at24.ko",

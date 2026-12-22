@@ -1,0 +1,76 @@
+# Building
+
+## Status
+
+These are initial build definitions, not a verified reproducible image build. The source sync and compilation must still be completed in an environment that allows the required Git hosts. See [STATUS.md](STATUS.md).
+
+## Prerequisites
+
+Use a 64-bit Linux host with at least 16 GB RAM, 32 GB swap and 300 GB free disk space. The definitions default to two parallel jobs because larger job counts can exhaust memory.
+
+On Debian 13, the base packages used during setup were:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y --no-install-recommends \
+  bc bison build-essential ccache curl erofs-utils flex g++-multilib gcc-multilib \
+  git git-lfs gnupg gperf imagemagick kmod lz4 lzop pngcrush protobuf-compiler \
+  python3-protobuf rsync schedtool squashfs-tools unzip wget xz-utils xsltproc xxd zip zstd \
+  lib32readline-dev lib32z1-dev libdw-dev libelf-dev libgnutls28-dev libncurses5-dev \
+  libsdl1.2-dev libssl-dev libxml2 libxml2-utils zlib1g-dev \
+  openjdk-21-jdk android-sdk-libsparse-utils adb fastboot \
+  python3-pip python3-venv patch
+mkdir -p "$HOME/bin"
+curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+chmod 755 "$HOME/bin/repo"
+```
+
+The Repo bootstrap and source sync require access to `gerrit.googlesource.com`, `android.googlesource.com`, `github.com` and `gitlab.com`. A raw HTTPS page being readable does not imply that Git or Repo access works.
+
+## Configure
+
+```bash
+export PATH="$HOME/bin:$PATH"
+./scripts/check-environment.sh
+./scripts/verify.sh
+```
+
+`BUILD_ROOT` defaults to the ignored `workdir/` directory. `BUILD_JOBS` defaults to `2` and can be overridden in `versions.env` or the environment before sourcing the build scripts.
+
+## Kernel
+
+```bash
+./scripts/sync-kernel.sh
+./scripts/build-kernel.sh
+```
+
+The sync script verifies the top-level manifest against `KERNEL_MANIFEST_REVISION` and writes a fully resolved manifest to `workdir/kernel-pinned.xml` after a successful sync. The build script applies the two kernel patches, installs `halium.config`, builds the local AOSP kernel with Kleaf and checks for the expected images in `out/shusky/dist`.
+
+## Halium and LineageOS
+
+```bash
+./scripts/sync-halium.sh
+SKIP_VENDOR=1 ./scripts/build-halium.sh
+```
+
+The Halium sync verifies the top-level manifest, installs `manifests/shiba.xml` as a local manifest and writes `workdir/halium-pinned.xml` after a successful sync. The build applies the upstream Hybris patches and attempts `lineage_halium_arm64-userdebug`.
+
+To attempt Pixel vendor images as well, provide an authorized `vendor/google/shiba` tree and run without `SKIP_VENDOR`:
+
+```bash
+./scripts/build-halium.sh
+```
+
+The script stops rather than downloading proprietary files from an unverified source. Vendor files must also match the selected Android build and kernel module ABI.
+
+## Pin updates
+
+The pins in `versions.env` and `manifests/shiba.xml` are initial reviewed revisions, not a complete snapshot of every transitive AOSP project. After a successful sync, review the generated `workdir/*-pinned.xml` files before using them as long-term reproducible snapshots. Update pins deliberately and rerun `scripts/verify.sh` plus the relevant build. Use a fresh `BUILD_ROOT` when changing pins or after a failed patch application so previously patched files cannot be mistaken for a clean tree.
+
+## Validation and packaging
+
+```bash
+./scripts/verify.sh
+```
+
+Static verification does not prove that the kernel or Android images compile, boot or support hardware. No packaging or flashing script is included until the required artifacts have actually been produced and inspected.

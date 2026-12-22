@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+
+need_commands python3 patch git
+find "${REPO_ROOT}/scripts" "${REPO_ROOT}/tests" -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
+if command -v shellcheck >/dev/null 2>&1; then
+    shellcheck -e SC1091 "${REPO_ROOT}"/scripts/*.sh "${REPO_ROOT}"/tests/*.sh
+fi
+python3 - "${REPO_ROOT}" <<'PY'
+import pathlib
+import re
+import subprocess
+import sys
+import tomllib
+import xml.etree.ElementTree as ET
+
+root = pathlib.Path(sys.argv[1])
+for line in (root / 'versions.env').read_text().splitlines():
+    if '_REVISION=' in line:
+        value = line.split('=', 1)[1].strip().strip('"')
+        if not re.fullmatch(r'[0-9a-f]{40}', value):
+            raise SystemExit(f'invalid pinned revision: {line}')
+manifest = ET.parse(root / 'manifests/shiba.xml').getroot()
+projects = manifest.findall('project')
+paths = [project.attrib['path'] for project in projects]
+if len(paths) != len(set(paths)):
+    raise SystemExit('duplicate project path in manifests/shiba.xml')
+required = {
+    'device/halium/halium_arm64',
+    'device/google/shiba',
+    'device/google/shusky',
+    'device/google/zuma',
+    'device/google/shusky-kernels',
+    'hybris-patches',
+}
+if not required.issubset(paths):
+    raise SystemExit(f'missing required projects: {sorted(required - set(paths))}')
+for project in projects:
+    revision = project.attrib.get('revision', '')
+    if not re.fullmatch(r'[0-9a-f]{40}', revision):
+        raise SystemExit(f'unpinned project revision: {project.attrib}')
+with (root / 'REUSE.toml').open('rb') as handle:
+    reuse = tomllib.load(handle)
+if reuse.get('version') != 1 or not reuse.get('annotations'):
+    raise SystemExit('invalid REUSE.toml')
+files = subprocess.check_output(
+    ['git', '-C', str(root), 'ls-files', '--cached', '--others', '--exclude-standard'],
+    text=True,
+).splitlines()
+forbidden = [path for path in files if path.lower().endswith(('.img', '.apk', '.so', '.ko', '.bin', '.zip'))]
+if forbidden:
+    raise SystemExit(f'proprietary or binary artifacts must not be committed: {forbidden}')
+PY
+"${REPO_ROOT}/tests/test-patches.sh"
+git -C "${REPO_ROOT}" diff --check
+printf 'Static verification passed\n'

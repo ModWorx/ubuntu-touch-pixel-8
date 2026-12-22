@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <project path="device/halium/halium_arm64" name="Halium/android_device_halium_halium_arm64" revision="40ff98235714dad696b78c3db09ec2faa41294e0" />
+  <project path="device/google/shiba" name="LineageOS/android_device_google_shiba" revision="fafdeb97d358391a10040bbcc0f0b72bbb219403" />
+  <project path="device/google/shusky" name="LineageOS/android_device_google_shusky" revision="6cc483a07a85b115a0f0405817082f25cf356586" />
+  <project path="device/google/zuma" name="LineageOS/android_device_google_zuma" revision="4152f4eeaf05865b6597ee02a82ff03cd2f2fa81" />
+  <project path="device/google/shusky-kernels" name="LineageOS/android_device_google_shusky-kernels" revision="9bba989e7dba6f33258049b113adcb33c89054e8" />
+  <project path="hybris-patches" name="Halium/hybris-patches" revision="85ce395783efbbb06494670f761adc5ad303405b" />
+  <project path="vendor/halium/config" name="Halium/android_vendor_halium_config" revision="2ce44ea86ae8e5d1800b8033befdb514bdf7702e" />
+  <project path="vendor/halium/devices" name="Halium/halium-devices" revision="ad3c32cd6b2e1b16942c4cddc0619bd7b1155950" />
+  <project path="vendor/halium/audioflingerglue" name="Halium/audioflingerglue" revision="15327dd9a40b064300835ddfe47c20c133c6d3aa" />
+  <project path="vendor/halium/droidmedia" name="Halium/droidmedia" revision="3a9d2f8c4b2e7e10c5208f505b895cb42a6b98dc" />
+  <project path="vendor/halium/hardware" name="Halium/android_vendor_halium_hardware" revision="0cc91ec4f596d10810adcaa80af7bb413ab6120f" />
+  <project path="vendor/halium/libhybris" name="Halium/libhybris" revision="7598b31fa22ac0896efe9b0f41290c01283d3d82" />
+  <project path="vendor/halium/manifest" name="Halium/android" revision="73b00cf758d9be18c85d8f9d42f3c7a235e07b59" />
+  <project path="vendor/halium/selinux_stubs" name="Halium/android_external_selinux_stubs" revision="cb80efb98ee5a12b586709e67672c565aabd92e0" />
+  <project path="external/libarchive" name="Halium/halium_external_libarchive" revision="17c59ebeab6efd772dd3e770022fc9628032d899" />
+</manifest>
