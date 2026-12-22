@@ -8,11 +8,11 @@ Date: 2026-12-22
 | Original-project and kernel-patch licensing | Implemented; `reuse lint` passed with license and copyright information for 29/29 files |
 | Static manifest, shell and patch validation | Passed: `scripts/verify.sh`, including ShellCheck and patch fixtures |
 | Kernel patch validation against current AOSP raw files | Passed: all five patches applied cleanly in sequence against the Gitiles raw fixture retrieved on 2026-12-22 |
-| Kernel source synchronization | Blocked before sync: Repo bootstrap received HTTP 403 from `gerrit.googlesource.com/git-repo` |
+| Kernel source synchronization | External Podman sync completed; the authoring sandbox remained blocked by HTTP 403 from `gerrit.googlesource.com/git-repo` |
 | Halium source synchronization | Not started because the same Repo bootstrap is required |
-| Kernel compilation | The external build passed the base-module declaration check and reached the KMI runtime-symbol check, which reported eight Bluetooth symbols required by unsigned `hci_vhci.ko`. A shared base/mixed symbol list now allowlists those exact symbols without disabling the violations check, with a rerun pending |
+| Kernel compilation | Passed externally with 57 actions. `build-kernel.sh` confirmed `boot.img`, `dtbo.img`, `vendor_kernel_boot.img`, `system_dlkm.img` and `vendor_dlkm.img` in `out/shusky/dist`; artifact contents, generated configs, raw KMI lists and hardware behavior still require inspection |
 | Halium/LineageOS compilation | Not run |
-| Flashable image | Not produced |
+| Flashable Ubuntu Touch image | Not produced; only kernel build artifacts exist |
 | Physical Pixel 8 test | Not run |
 
 ## Blocker
@@ -23,8 +23,8 @@ The sandbox also rejected `swapon` with `Invalid argument`, so the planned 32 GB
 
 ## Required next validation
 
-1. Run `scripts/sync-kernel.sh` and `scripts/build-kernel.sh` on a host with working Repo/Git access and sufficient memory.
-2. Inspect the generated base and mixed kernel `.config` files for every option in `kernel/halium.config` and `kernel/halium-modules.config`, resolve Kconfig dependency warnings, and confirm the generated raw KMI lists contain every symbol in `kernel/halium.symbols`.
+1. Inspect the five kernel artifacts and generated base/mixed `.config` files for every option in `kernel/halium.config` and `kernel/halium-modules.config`, and resolve any Kconfig dependency warnings.
+2. Confirm the generated raw KMI lists contain every symbol in `kernel/halium.symbols` and review module dependencies before packaging.
 3. Run `scripts/sync-halium.sh` and build the generic Halium system image.
 4. Supply authorized matching vendor files before attempting Pixel vendor images.
 5. Inspect and package artifacts only after successful compilation.
