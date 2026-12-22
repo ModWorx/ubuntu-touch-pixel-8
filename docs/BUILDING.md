@@ -44,7 +44,7 @@ export PATH="$HOME/bin:$PATH"
 ./scripts/build-kernel.sh
 ```
 
-The sync script verifies the top-level manifest against `KERNEL_MANIFEST_REVISION` and writes a fully resolved manifest to `workdir/kernel-pinned.xml` after a successful sync. The build script applies the four kernel patches, installs `halium.config` and `halium-modules.config`, builds the local AOSP kernel with Kleaf and checks for the expected images in `out/shusky/dist`.
+The sync script verifies the top-level manifest against `KERNEL_MANIFEST_REVISION` and writes a fully resolved manifest to `workdir/kernel-pinned.xml` after a successful sync. The build script applies the five kernel patches, installs `halium.config`, `halium-modules.config` and `halium.symbols`, builds the local AOSP kernel with Kleaf and checks for the expected images in `out/shusky/dist`.
 
 The build uses `--config=use_source_tree_aosp` and `--config=no_download_gki_fips140`. The first configuration selects `@//aosp` and disables prebuilt and signed GKI artifacts through `device.bazelrc`; the second disables the optional prebuilt FIPS module. Do not replace the first configuration with command-line `--use_prebuilt_gki=false`: the Kleaf wrapper interprets that as a build number and enables the prebuilt download instead.
 
@@ -52,7 +52,7 @@ External attempts returned HTTP 404 for prebuilt FIPS and GKI artifacts. Buildin
 
 The pinned Linux 6.1 kernel no longer declares `CONFIG_MEMCG_SWAP`; swap tracking is integrated into the memory controller. The fragment therefore combines `CONFIG_MEMCG=y` with `CONFIG_SWAP=y` instead of requesting the removed symbol.
 
-The `--defconfig_fragment` option applies the common `halium.config` options to the base GKI and mixed device kernels, preventing configuration-dependent module symbol mismatches. The device-only `halium-modules.config` fragment enables `hci_vhci` only in the mixed kernel, matching its `ZUMA_MODULE_OUTS` declaration and keeping it out of the base kernel. `--notrim` preserves exports needed by the custom kernel and its modules. `--nokmi_symbol_list_strict_mode` disables only the comparison with the stock Pixel KMI symbol list, which no longer matches this intentionally customized base kernel; the separate KMI violations check remains enabled.
+The `--defconfig_fragment` option applies the common `halium.config` options to the base GKI and mixed device kernels, preventing configuration-dependent module symbol mismatches. The device-only `halium-modules.config` fragment enables `hci_vhci` only in the mixed kernel, matching its `ZUMA_MODULE_OUTS` declaration and keeping it out of the base kernel. `--user_kmi_symbol_lists` shares `halium.symbols` between the base and mixed kernels so the eight Bluetooth symbols required by unsigned `hci_vhci` modules are included in both raw KMI lists for unsigned-module validation. `--notrim` preserves exports needed by the custom kernel and its modules. `--nokmi_symbol_list_strict_mode` disables only the comparison with the stock Pixel KMI symbol list, which no longer matches this intentionally customized base kernel; the separate KMI violations check remains enabled.
 
 ## Halium and LineageOS
 

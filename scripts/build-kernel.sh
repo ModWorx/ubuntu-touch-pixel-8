@@ -9,6 +9,7 @@ cd "${KERNEL_DIR}" || die "cannot enter kernel tree: ${KERNEL_DIR}"
   --config=use_source_tree_aosp \
   --config=no_download_gki_fips140 \
   --defconfig_fragment=//private/devices/google/shusky:halium_defconfig \
+  --user_kmi_symbol_lists=//private/devices/google/shusky:halium_symbols \
   --notrim \
   --nokmi_symbol_list_strict_mode \
   --jobs="${BUILD_JOBS}" \

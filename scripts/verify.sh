@@ -44,6 +44,7 @@ required_build_flags = [
     '--config=use_source_tree_aosp',
     '--config=no_download_gki_fips140',
     '--defconfig_fragment=//private/devices/google/shusky:halium_defconfig',
+    '--user_kmi_symbol_lists=//private/devices/google/shusky:halium_symbols',
     '--notrim',
     '--nokmi_symbol_list_strict_mode',
 ]
@@ -52,6 +53,8 @@ for flag in required_build_flags:
         raise SystemExit(f'missing required kernel build flag: {flag}')
 if '--use_prebuilt_gki=false' in build_kernel:
     raise SystemExit('do not pass --use_prebuilt_gki=false through the Kleaf wrapper')
+if '--nokmi_symbol_list_violations_check' in build_kernel:
+    raise SystemExit('do not disable the runtime KMI violations check')
 halium_options = dict(
     line.split('=', 1)
     for line in (root / 'kernel/halium.config').read_text().splitlines()
@@ -67,6 +70,24 @@ if 'CONFIG_BT_HCIVHCI' in halium_options:
 module_fragment = (root / 'kernel/halium-modules.config').read_text().splitlines()
 if module_fragment != ['CONFIG_BT_HCIVHCI=m']:
     raise SystemExit('unexpected device-only kernel module fragment')
+expected_symbols = [
+    '[abi_symbol_list]',
+    'bt_err',
+    'hci_alloc_dev_priv',
+    'hci_free_dev',
+    'hci_recv_frame',
+    'hci_register_dev',
+    'hci_resume_dev',
+    'hci_suspend_dev',
+    'hci_unregister_dev',
+]
+symbol_lines = [
+    line.strip()
+    for line in (root / 'kernel/halium.symbols').read_text().splitlines()
+    if line.strip()
+]
+if symbol_lines != expected_symbols:
+    raise SystemExit('unexpected Halium KMI symbol list')
 with (root / 'REUSE.toml').open('rb') as handle:
     reuse = tomllib.load(handle)
 if reuse.get('version') != 1 or not reuse.get('annotations'):

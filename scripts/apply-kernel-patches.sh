@@ -28,8 +28,12 @@ else
     apply_patch "${REPO_ROOT}/patches/kernel/0003-shusky-export-halium-defconfig.patch"
 fi
 apply_patch "${REPO_ROOT}/patches/kernel/0004-shusky-add-halium-module-defconfig.patch"
+apply_patch "${REPO_ROOT}/patches/kernel/0005-shusky-add-halium-symbol-list.patch"
 install -m 0644 "${REPO_ROOT}/kernel/halium.config" "${KERNEL_DIR}/private/devices/google/shusky/halium.config"
 install -m 0644 "${REPO_ROOT}/kernel/halium-modules.config" "${KERNEL_DIR}/private/devices/google/shusky/halium-modules.config"
+install -m 0644 "${REPO_ROOT}/kernel/halium.symbols" "${KERNEL_DIR}/private/devices/google/shusky/halium.symbols"
 grep -q 'name = "halium_defconfig"' "${shusky_build}"
+grep -q 'name = "halium_symbols"' "${shusky_build}"
 grep -q '^        "halium-modules.config",$' "${shusky_build}"
+grep -q 'additional_kmi_symbol_lists = \["//build/kernel/kleaf:user_kmi_symbol_lists"\]' "${shusky_build}"
 grep -q '"drivers/bluetooth/hci_vhci.ko"' "${KERNEL_DIR}/private/devices/google/zuma/constants.bzl"

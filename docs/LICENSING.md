@@ -10,10 +10,12 @@ Original scripts, manifests, tests and documentation are licensed under Apache-2
 | --- | --- | --- |
 | `kernel/halium.config` | GPL-2.0-or-later | Supplied for inclusion in the GPL kernel build |
 | `kernel/halium-modules.config` | GPL-2.0-or-later | Supplied for inclusion in the GPL mixed-kernel build |
+| `kernel/halium.symbols` | GPL-2.0-or-later | Supplied for inclusion in the GPL kernel build |
 | `patches/kernel/0001-shusky-add-halium-defconfig.patch` | GPL-2.0-or-later | Modifies Google’s GPL-2.0-or-later `BUILD.bazel` |
 | `patches/kernel/0002-zuma-add-hci-vhci-module.patch` | GPL-2.0-only | Modifies Google’s GPL-2.0-only `constants.bzl` |
 | `patches/kernel/0003-shusky-export-halium-defconfig.patch` | GPL-2.0-or-later | Modifies Google’s GPL-2.0-or-later `BUILD.bazel` |
 | `patches/kernel/0004-shusky-add-halium-module-defconfig.patch` | GPL-2.0-or-later | Modifies Google’s GPL-2.0-or-later `BUILD.bazel` |
+| `patches/kernel/0005-shusky-add-halium-symbol-list.patch` | GPL-2.0-or-later | Modifies Google’s GPL-2.0-or-later `BUILD.bazel` |
 | `tests/fixtures/shusky-BUILD.bazel` | GPL-2.0-or-later | Unmodified Google test fixture with retained SPDX header |
 | `tests/fixtures/zuma-constants.bzl` | GPL-2.0-only | Unmodified Google test fixture with retained SPDX header |
 
