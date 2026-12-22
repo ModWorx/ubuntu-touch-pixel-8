@@ -71,6 +71,11 @@ SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"
 
 [[annotations]]
+path = "kernel/halium-modules.config"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
 path = "patches/kernel/0001-shusky-add-halium-defconfig.patch"
 SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"
@@ -82,5 +87,10 @@ SPDX-License-Identifier = "GPL-2.0-only"
 
 [[annotations]]
 path = "patches/kernel/0003-shusky-export-halium-defconfig.patch"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "patches/kernel/0004-shusky-add-halium-module-defconfig.patch"
 SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"

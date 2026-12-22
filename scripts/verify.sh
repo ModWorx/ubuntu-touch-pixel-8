@@ -62,6 +62,11 @@ if 'CONFIG_MEMCG_SWAP' in halium_options:
 for option in ('CONFIG_MEMCG', 'CONFIG_SWAP'):
     if halium_options.get(option) != 'y':
         raise SystemExit(f'missing required kernel config option: {option}=y')
+if 'CONFIG_BT_HCIVHCI' in halium_options:
+    raise SystemExit('CONFIG_BT_HCIVHCI must remain in the device-only fragment')
+module_fragment = (root / 'kernel/halium-modules.config').read_text().splitlines()
+if module_fragment != ['CONFIG_BT_HCIVHCI=m']:
+    raise SystemExit('unexpected device-only kernel module fragment')
 with (root / 'REUSE.toml').open('rb') as handle:
     reuse = tomllib.load(handle)
 if reuse.get('version') != 1 or not reuse.get('annotations'):

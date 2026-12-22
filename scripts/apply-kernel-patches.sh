@@ -27,6 +27,9 @@ if grep -q 'name = "halium_defconfig"' "${shusky_build}"; then
 else
     apply_patch "${REPO_ROOT}/patches/kernel/0003-shusky-export-halium-defconfig.patch"
 fi
+apply_patch "${REPO_ROOT}/patches/kernel/0004-shusky-add-halium-module-defconfig.patch"
 install -m 0644 "${REPO_ROOT}/kernel/halium.config" "${KERNEL_DIR}/private/devices/google/shusky/halium.config"
+install -m 0644 "${REPO_ROOT}/kernel/halium-modules.config" "${KERNEL_DIR}/private/devices/google/shusky/halium-modules.config"
 grep -q 'name = "halium_defconfig"' "${shusky_build}"
+grep -q '^        "halium-modules.config",$' "${shusky_build}"
 grep -q '"drivers/bluetooth/hci_vhci.ko"' "${KERNEL_DIR}/private/devices/google/zuma/constants.bzl"

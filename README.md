@@ -11,8 +11,9 @@ The first full build attempt in the authoring sandbox was blocked before source 
 ## Build definitions
 
 - `manifests/shiba.xml` adds the generic Halium arm64 target and pinned Pixel 8/LineageOS projects.
-- `kernel/halium.config` enables the initial namespace, cgroup, AppArmor and Bluetooth requirements.
-- `patches/kernel/` integrates that fragment and the `hci_vhci` module into Google’s Kleaf build.
+- `kernel/halium.config` enables the common namespace, cgroup and AppArmor requirements for both base and mixed kernels.
+- `kernel/halium-modules.config` enables the device-only `hci_vhci` module.
+- `patches/kernel/` integrates those fragments and the module declaration into Google’s Kleaf build.
 - `scripts/` provides environment checks, source synchronization, patching and build entry points.
 - `tests/` and `scripts/verify.sh` validate manifests, licenses, patch application and the absence of binary artifacts.
 
@@ -28,4 +29,4 @@ Do not flash experimental images on a primary device. Unlocking the bootloader e
 
 ## License
 
-Original scripts, manifests, tests and documentation are licensed under **Apache-2.0**. Kernel-related patches and the kernel configuration fragment retain the GPL terms documented in [docs/LICENSING.md](docs/LICENSING.md) and [REUSE.toml](REUSE.toml). Upstream components retain their respective licenses. No proprietary firmware is included.
+Original scripts, manifests, tests and documentation are licensed under **Apache-2.0**. Kernel-related patches and the kernel configuration fragments retain the GPL terms documented in [docs/LICENSING.md](docs/LICENSING.md) and [REUSE.toml](REUSE.toml). Upstream components retain their respective licenses. No proprietary firmware is included.
