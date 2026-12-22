@@ -101,5 +101,6 @@ if forbidden:
     raise SystemExit(f'proprietary or binary artifacts must not be committed: {forbidden}')
 PY
 "${REPO_ROOT}/tests/test-patches.sh"
+"${REPO_ROOT}/tests/test-kernel-artifacts.sh"
 git -C "${REPO_ROOT}" diff --check
 printf 'Static verification passed\n'

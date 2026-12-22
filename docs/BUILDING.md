@@ -79,6 +79,7 @@ The pins in `versions.env` and `manifests/shiba.xml` are initial reviewed revisi
 
 ```bash
 ./scripts/verify.sh
+./scripts/verify-kernel-artifacts.sh
 ```
 
-Static verification does not prove that the kernel or Android images compile, boot or support hardware. No packaging or flashing script is included until the required artifacts have actually been produced and inspected.
+Static verification does not prove that the kernel or Android images compile, boot or support hardware. After a successful kernel build, `verify-kernel-artifacts.sh` checks the five image headers, `hci_vhci.ko`, both KMI violation markers, every common and device-only fragment option in the generated base/mixed configs, and every custom symbol in both raw KMI lists. It requires exactly one matching Bazel `k8-fastbuild/bin` directory so stale output roots cannot be checked accidentally. No packaging or flashing script is included until the required artifacts have actually been produced and inspected.

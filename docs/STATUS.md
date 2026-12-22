@@ -5,7 +5,7 @@ Date: 2026-12-22
 | Item | State |
 | --- | --- |
 | Clean source manifests and initial revision pins | Implemented |
-| Original-project and kernel-patch licensing | Implemented; `reuse lint` passed with license and copyright information for 29/29 files |
+| Original-project and kernel-patch licensing | Implemented; `reuse lint` passed with license and copyright information for 31/31 files |
 | Static manifest, shell and patch validation | Passed: `scripts/verify.sh`, including ShellCheck and patch fixtures |
 | Kernel patch validation against current AOSP raw files | Passed: all five patches applied cleanly in sequence against the Gitiles raw fixture retrieved on 2026-12-22 |
 | Kernel source synchronization | External Podman sync completed; the authoring sandbox remained blocked by HTTP 403 from `gerrit.googlesource.com/git-repo` |
@@ -23,8 +23,8 @@ The sandbox also rejected `swapon` with `Invalid argument`, so the planned 32 GB
 
 ## Required next validation
 
-1. Inspect the five kernel artifacts and generated base/mixed `.config` files for every option in `kernel/halium.config` and `kernel/halium-modules.config`, and resolve any Kconfig dependency warnings.
-2. Confirm the generated raw KMI lists contain every symbol in `kernel/halium.symbols` and review module dependencies before packaging.
+1. Run `scripts/verify-kernel-artifacts.sh` and resolve any reported header, fragment-option, or KMI-symbol mismatches.
+2. Review module dependencies and artifact contents before packaging; successful verification is not a boot test.
 3. Run `scripts/sync-halium.sh` and build the generic Halium system image.
 4. Supply authorized matching vendor files before attempting Pixel vendor images.
 5. Inspect and package artifacts only after successful compilation.
