@@ -10,15 +10,13 @@ if [[ ! -f "${BUILD_ROOT}/halium-patches.applied" ]]; then
 fi
 set +u
 source build/envsetup.sh
-breakfast halium_arm64
-lunch "${HALIUM_LUNCH}"
+breakfast halium_arm64 userdebug
 mka -j"${BUILD_JOBS}" systemimage
 if [[ "${SKIP_VENDOR:-0}" == "1" ]]; then
     printf 'Skipping vendor images because SKIP_VENDOR=1\n'
     exit 0
 fi
 [[ -d vendor/google/shiba ]] || die "vendor/google/shiba is required; supply authorized proprietary vendor files or set SKIP_VENDOR=1"
-breakfast shiba
-lunch "${VENDOR_LUNCH}"
+breakfast shiba userdebug
 mka -j"${BUILD_JOBS}" vendorimage systemextimage productimage
 set -u

@@ -61,7 +61,7 @@ The `--defconfig_fragment` option applies the common `halium.config` options to 
 SKIP_VENDOR=1 ./scripts/build-halium.sh
 ```
 
-The Halium sync verifies the top-level manifest, installs `manifests/shiba.xml` as a local manifest and writes `workdir/halium-pinned.xml` after a successful sync. The build applies the upstream Hybris patches and attempts `lineage_halium_arm64-userdebug`.
+The Halium sync verifies the top-level manifest, installs `manifests/shiba.xml` as a local manifest and writes `workdir/halium-pinned.xml` after a successful sync without invoking a pager. The build applies the upstream Hybris patches and runs `breakfast halium_arm64 userdebug`, which selects `lineage_halium_arm64-bp4a-userdebug` through LineageOS's `aosp_target_release`. Do not replace this with an obsolete two-part `lunch` combo.
 
 To attempt Pixel vendor images as well, provide an authorized `vendor/google/shiba` tree and run without `SKIP_VENDOR`:
 
@@ -69,7 +69,7 @@ To attempt Pixel vendor images as well, provide an authorized `vendor/google/shi
 ./scripts/build-halium.sh
 ```
 
-The script stops rather than downloading proprietary files from an unverified source. Vendor files must also match the selected Android build and kernel module ABI.
+The vendor path similarly uses `breakfast shiba userdebug`. The script stops rather than downloading proprietary files from an unverified source. Vendor files must also match the selected Android build and kernel module ABI.
 
 ## Pin updates
 
