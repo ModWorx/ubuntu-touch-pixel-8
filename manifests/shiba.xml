@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
+  <remove-project name="Halium/hybris-patches" />
+  <remove-project name="Halium/android_vendor_halium_config" />
+  <remove-project name="Halium/halium-devices" />
+  <remove-project name="Halium/audioflingerglue" />
+  <remove-project name="Halium/droidmedia" />
+  <remove-project name="Halium/android_vendor_halium_hardware" />
+  <remove-project name="Halium/libhybris" />
+  <remove-project name="Halium/android" />
+  <remove-project name="Halium/android_external_selinux_stubs" />
+  <remove-project name="Halium/halium_external_libarchive" />
   <project path="device/halium/halium_arm64" name="Halium/android_device_halium_halium_arm64" revision="40ff98235714dad696b78c3db09ec2faa41294e0" />
   <project path="device/google/shiba" name="LineageOS/android_device_google_shiba" revision="fafdeb97d358391a10040bbcc0f0b72bbb219403" />
   <project path="device/google/shusky" name="LineageOS/android_device_google_shusky" revision="6cc483a07a85b115a0f0405817082f25cf356586" />

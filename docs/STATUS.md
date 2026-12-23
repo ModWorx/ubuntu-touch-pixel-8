@@ -9,7 +9,7 @@ Date: 2026-12-22
 | Static manifest, shell and patch validation | Passed: `scripts/verify.sh`, including ShellCheck and patch fixtures |
 | Kernel patch validation against current AOSP raw files | Passed: all five patches applied cleanly in sequence against the Gitiles raw fixture retrieved on 2026-12-22 |
 | Kernel source synchronization | External Podman sync completed; the authoring sandbox remained blocked by HTTP 403 from `gerrit.googlesource.com/git-repo` |
-| Halium source synchronization | External `repo init` completed; the first sync stopped because `repo sync` rejected `--git-lfs`. The sync-only flag has been removed and covered by a regression test; synchronization has not yet been rerun |
+| Halium source synchronization | External `repo init` completed. Two sync attempts stopped at an unsupported `--git-lfs` option and duplicate overlay paths; both are corrected and statically validated, but synchronization has not yet been rerun |
 | Kernel compilation | Passed externally with 57 actions. `build-kernel.sh` confirmed `boot.img`, `dtbo.img`, `vendor_kernel_boot.img`, `system_dlkm.img` and `vendor_dlkm.img` in `out/shusky/dist` |
 | Kernel artifact verification | Passed externally with `scripts/verify-kernel-artifacts.sh`: 33 common options checked in base and mixed configs, one device-only option checked in mixed and excluded from base, eight symbols checked in both raw KMI lists, and five image headers, `hci_vhci.ko` and both KMI markers checked. This is not a boot test; deeper module/artifact review and hardware validation remain incomplete |
 | Halium/LineageOS compilation | Attempted with `SKIP_VENDOR=1` but stopped before compilation because the Halium tree was not synced |
@@ -25,7 +25,7 @@ The sandbox also rejected `swapon` with `Invalid argument`, so the planned 32 GB
 ## Required next validation
 
 1. Review module dependencies and artifact contents before packaging; successful verification is not a boot test.
-2. Rerun `scripts/sync-halium.sh` with the corrected sync arguments and build the generic Halium system image.
+2. Rerun `scripts/sync-halium.sh` with the corrected sync arguments and manifest overrides, then build the generic Halium system image.
 3. Supply authorized matching vendor files before attempting Pixel vendor images.
 4. Inspect and package artifacts only after successful compilation.
 5. Test on a spare Pixel 8 with a tested stock-firmware recovery path. Record display, touch, audio, camera, sensors, Wi-Fi, Bluetooth, cellular, GPS and power-management results separately.

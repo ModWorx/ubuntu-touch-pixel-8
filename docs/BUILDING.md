@@ -73,7 +73,7 @@ The script stops rather than downloading proprietary files from an unverified so
 
 ## Pin updates
 
-The pins in `versions.env` and `manifests/shiba.xml` are initial reviewed revisions, not a complete snapshot of every transitive AOSP project. After a successful sync, review the generated `workdir/*-pinned.xml` files before using them as long-term reproducible snapshots. Update pins deliberately and rerun `scripts/verify.sh` plus the relevant build. Use a fresh `BUILD_ROOT` when changing pins or after a failed patch application so previously patched files cannot be mistaken for a clean tree.
+The pins in `versions.env` and `manifests/shiba.xml` are initial reviewed revisions, not a complete snapshot of every transitive AOSP project. After a successful sync, review the generated `workdir/*-pinned.xml` files before using them as long-term reproducible snapshots. Update pins deliberately and rerun `scripts/verify.sh` plus the relevant build. The overlay uses `remove-project` for ten Halium projects already declared upstream; whenever `HALIUM_MANIFEST_REVISION` changes, compare the new pinned `default.xml` and snippets and update the overlay and its static verification together. Use a fresh `BUILD_ROOT` when changing pins or after a failed patch application so previously patched files cannot be mistaken for a clean tree.
 
 ## Validation and packaging
 

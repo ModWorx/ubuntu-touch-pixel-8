@@ -39,6 +39,24 @@ for project in projects:
     revision = project.attrib.get('revision', '')
     if not re.fullmatch(r'[0-9a-f]{40}', revision):
         raise SystemExit(f'unpinned project revision: {project.attrib}')
+expected_overrides = {
+    'Halium/hybris-patches',
+    'Halium/android_vendor_halium_config',
+    'Halium/halium-devices',
+    'Halium/audioflingerglue',
+    'Halium/droidmedia',
+    'Halium/android_vendor_halium_hardware',
+    'Halium/libhybris',
+    'Halium/android',
+    'Halium/android_external_selinux_stubs',
+    'Halium/halium_external_libarchive',
+}
+override_names = [element.attrib.get('name', '') for element in manifest.findall('remove-project')]
+if len(override_names) != len(set(override_names)) or set(override_names) != expected_overrides:
+    raise SystemExit(f'Halium overrides do not match the pinned upstream overlaps: {override_names}')
+project_names = {project.attrib['name'] for project in projects}
+if not expected_overrides.issubset(project_names):
+    raise SystemExit('every upstream overlap must retain an explicit pinned project')
 build_kernel = (root / 'scripts/build-kernel.sh').read_text()
 required_build_flags = [
     '--config=use_source_tree_aosp',
