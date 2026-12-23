@@ -11,4 +11,4 @@ verify_manifest_revision "${HALIUM_DIR}" "${HALIUM_MANIFEST_REVISION}"
 mkdir -p .repo/local_manifests
 cp "${REPO_ROOT}/manifests/shiba.xml" .repo/local_manifests/shiba.xml
 repo sync -c --no-tags --prune -j"${BUILD_JOBS}"
-repo manifest -r -o "${BUILD_ROOT}/halium-pinned.xml"
+repo --no-pager manifest -r -o "${BUILD_ROOT}/halium-pinned.xml"

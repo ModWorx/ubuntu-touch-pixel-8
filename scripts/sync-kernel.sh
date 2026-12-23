@@ -9,4 +9,4 @@ if [[ ! -d .repo ]]; then
 fi
 verify_manifest_revision "${KERNEL_DIR}" "${KERNEL_MANIFEST_REVISION}"
 repo sync -c --no-tags --prune -j"${BUILD_JOBS}"
-repo manifest -r -o "${BUILD_ROOT}/kernel-pinned.xml"
+repo --no-pager manifest -r -o "${BUILD_ROOT}/kernel-pinned.xml"
