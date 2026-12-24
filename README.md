@@ -6,7 +6,7 @@ An experimental community porting project for Ubuntu Touch on the Google Pixel 8
 
 This repository contains a clean, source-only port setup using Halium 16, LineageOS 23.2 and Google’s `android-gs-shusky-6.1-android16` kernel manifest. It does **not** contain a tested or installable Ubuntu Touch image. The Pixel 8 is not an officially supported Ubuntu Touch device.
 
-The first full build attempt in the authoring sandbox was blocked before source synchronization because `gerrit.googlesource.com/git-repo` returned HTTP 403. An external Podman build has since compiled the kernel and produced the five expected kernel artifacts. `scripts/verify-kernel-artifacts.sh` passed against those artifacts, including the generated base/mixed configs and raw KMI lists. Static DLKM inspection found 330 modules with zero kernel-vermagic mismatches and a complete `hci_vhci` → `bluetooth` → `rfkill` dependency chain; runtime loading remains untested. The generic Halium `systemimage` build also completed successfully, but its build properties identify generic `halium_arm64` hardware with test keys, not the Pixel 8. Device-specific vendor/Halium/Ubuntu Touch integration and hardware validation remain incomplete. See [docs/STATUS.md](docs/STATUS.md) for the exact validation state.
+The first full build attempt in the authoring sandbox was blocked before source synchronization because `gerrit.googlesource.com/git-repo` returned HTTP 403. An external Podman build has since compiled the kernel and produced the five expected kernel artifacts. `scripts/verify-kernel-artifacts.sh` passed against those artifacts, including the generated base/mixed configs and raw KMI lists. Static DLKM inspection found 330 modules with zero kernel-vermagic mismatches and a complete `hci_vhci` → `bluetooth` → `rfkill` dependency chain; runtime loading remains untested. The vendor build path now stages only verified artifacts and disables automatic stock kernel sync/builds, but has not run without an authorized vendor tree. The generic Halium `systemimage` build also completed successfully, but its build properties identify generic `halium_arm64` hardware with test keys, not the Pixel 8. Device-specific vendor/Halium/Ubuntu Touch integration and hardware validation remain incomplete. See [docs/STATUS.md](docs/STATUS.md) for the exact validation state.
 
 ## Build definitions
 
@@ -15,8 +15,9 @@ The first full build attempt in the authoring sandbox was blocked before source 
 - `kernel/halium-modules.config` enables the device-only `hci_vhci` module.
 - `kernel/halium.symbols` allowlists the Bluetooth symbols required by unsigned `hci_vhci` modules.
 - `patches/kernel/` integrates those fragments, the symbol list and the module declaration into Google’s Kleaf build.
+- `scripts/prepare-shiba-kernel.sh` verifies and stages those artifacts in the ignored Halium worktree without committing binaries.
 - `scripts/` provides environment checks, source synchronization, patching and build entry points.
-- `tests/` and `scripts/verify.sh` validate manifests, licenses, patch application and the absence of binary artifacts.
+- `tests/` and `scripts/verify.sh` validate manifests, licenses, patch application, kernel staging and the absence of binary artifacts.
 
 See [docs/BUILDING.md](docs/BUILDING.md) for prerequisites and commands. Builds require large downloads, substantial disk space and access to Google, GitHub and GitLab source hosts.
 

@@ -10,6 +10,8 @@ if [[ ! -f "${BUILD_ROOT}/halium-patches.applied" ]]; then
 fi
 set +u
 source build/envsetup.sh
+export SKIP_KERNEL_BUILD=1
+export SKIP_KERNEL_SYNC=1
 breakfast halium_arm64 userdebug
 mka -j"${BUILD_JOBS}" systemimage
 if [[ "${SKIP_VENDOR:-0}" == "1" ]]; then
@@ -17,6 +19,7 @@ if [[ "${SKIP_VENDOR:-0}" == "1" ]]; then
     exit 0
 fi
 [[ -d vendor/google/shiba ]] || die "vendor/google/shiba is required; supply authorized proprietary vendor files or set SKIP_VENDOR=1"
+"${REPO_ROOT}/scripts/prepare-shiba-kernel.sh"
 breakfast shiba userdebug
 mka -j"${BUILD_JOBS}" vendorimage systemextimage productimage
 set -u

@@ -69,7 +69,7 @@ To attempt Pixel vendor images as well, provide an authorized `vendor/google/shi
 ./scripts/build-halium.sh
 ```
 
-The vendor path similarly uses `breakfast shiba userdebug`. The script stops rather than downloading proprietary files from an unverified source. Vendor files must also match the selected Android build and kernel module ABI.
+The vendor path similarly uses `breakfast shiba userdebug`. Before that, it requires an authorized `vendor/google/shiba` tree and calls `scripts/prepare-shiba-kernel.sh`. The preparation script reruns `verify-kernel-artifacts.sh` and copies the complete verified dist directory into `workdir/halium/device/google/shusky-kernels/6.1`, while preserving unrelated pinned files. `SKIP_KERNEL_BUILD=1` and `SKIP_KERNEL_SYNC=1` prevent either breakfast target from syncing or building a stock Lineage kernel. Staging affects only ignored `workdir/` content and must never be committed. It is build integration, not packaging or runtime validation. The script stops rather than downloading proprietary files from an unverified source. Vendor files must also match the selected Android build and kernel module ABI.
 
 ## Pin updates
 

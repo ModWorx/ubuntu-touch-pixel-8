@@ -7,7 +7,8 @@ export PATH="${HOME}/bin:${PATH}"
 BUILD_ROOT="$(realpath -m "${BUILD_ROOT:-${REPO_ROOT}/workdir}")"
 KERNEL_DIR="${BUILD_ROOT}/kernel"
 HALIUM_DIR="${BUILD_ROOT}/halium"
-export BUILD_ROOT KERNEL_DIR HALIUM_DIR
+SHIBA_KERNEL_DIR="${HALIUM_DIR}/${SHIBA_KERNEL_PATH}"
+export BUILD_ROOT KERNEL_DIR HALIUM_DIR SHIBA_KERNEL_DIR
 
 die() {
     printf 'error: %s\n' "$*" >&2
