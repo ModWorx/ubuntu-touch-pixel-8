@@ -4,6 +4,10 @@
 
 Original scripts, manifests, tests and documentation are licensed under Apache-2.0. The machine-readable annotations are in `REUSE.toml`; the license text is in `LICENSE` and `LICENSES/Apache-2.0.txt`.
 
+## Halium device-product material
+
+`patches/halium/0001-shusky-add-halium-shiba-product.patch` and `tests/fixtures/shusky-AndroidProducts.mk` are Apache-2.0. The patch retains the upstream Android Open-Source Project header and adds an original experimental product definition under Apache-2.0. Upstream provenance is recorded in `tests/fixtures/SOURCE.md`.
+
 ## Kernel-related material
 
 | Material | License | Reason |

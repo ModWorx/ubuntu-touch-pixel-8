@@ -19,7 +19,17 @@ if [[ "${SKIP_VENDOR:-0}" == "1" ]]; then
     exit 0
 fi
 [[ -d vendor/google/shiba ]] || die "vendor/google/shiba is required; supply authorized proprietary vendor files or set SKIP_VENDOR=1"
+[[ -f vendor/google/shiba/shiba-vendor.mk ]] || die "vendor/google/shiba/shiba-vendor.mk is missing from the authorized vendor tree"
+[[ -f vendor/google/shiba/BoardConfigVendor.mk ]] || die "vendor/google/shiba/BoardConfigVendor.mk is missing from the authorized vendor tree"
+[[ -f vendor/lineage/vars/aosp_target_release ]] || die "vendor/lineage/vars/aosp_target_release is missing; rerun scripts/sync-halium.sh"
+if [[ ! -f "${BUILD_ROOT}/halium-device-patches.applied" ]]; then
+    "${REPO_ROOT}/scripts/apply-halium-patches.sh"
+    touch "${BUILD_ROOT}/halium-device-patches.applied"
+fi
 "${REPO_ROOT}/scripts/prepare-shiba-kernel.sh"
-breakfast shiba userdebug
+aosp_target_release=""
+source vendor/lineage/vars/aosp_target_release
+[[ -n "${aosp_target_release}" ]] || die "aosp_target_release is empty"
+lunch "${SHIBA_HALIUM_PRODUCT}" "${aosp_target_release}" userdebug
 mka -j"${BUILD_JOBS}" vendorimage systemextimage productimage
 set -u
