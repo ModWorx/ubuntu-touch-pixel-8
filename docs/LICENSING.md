@@ -33,7 +33,7 @@ The corresponding license texts are in `LICENSES/`. Upstream copyright and SPDX 
 | Halium generic arm64 device and configuration | Generic system image | File headers identify Apache-2.0; retained upstream notices apply |
 | LineageOS `shiba`, `shusky` and `zuma` device trees | Pixel device and vendor configuration | Predominantly Apache-2.0 with upstream `NOTICE` files; referenced rather than vendored |
 | Google `android-gs-shusky-6.1-android16` kernel | Kernel and modules | GPL-2.0-only, GPL-2.0-or-later or other notices per source file |
-| UBports/Halium adaptation tools | Later image packaging | Apache-2.0 for the reviewed `halium-generic-adaptation-build-tools` LICENSE; not yet vendored |
+| UBports/Halium adaptation tools | Source prerequisites and later image packaging | Apache-2.0 for the reviewed `halium-generic-adaptation-build-tools` LICENSE at `585716f65a0fd5dc46efe7a552e4b5213fdbfb0d`; referenced and validated, not vendored |
 
 GitHub’s repository-level license detection returned no value for several Halium and LineageOS repositories. That does not replace the per-file license and copyright review. No code from those repositories is copied into this repository merely because a manifest references it.
 

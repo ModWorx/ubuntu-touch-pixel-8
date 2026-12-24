@@ -2,7 +2,7 @@
 
 ## Status
 
-These are initial build definitions, not a verified reproducible image build. The source sync and compilation must still be completed in an environment that allows the required Git hosts. See [STATUS.md](STATUS.md).
+These are experimental build definitions, not a verified reproducible Ubuntu Touch image. Kernel and generic Halium compilation completed externally; device-specific Ubuntu Touch integration remains incomplete. See [STATUS.md](STATUS.md).
 
 ## Prerequisites
 
@@ -74,6 +74,22 @@ The vendor path requires `shiba-vendor.mk` and `BoardConfigVendor.mk` in the aut
 Package boundaries are deliberate. Upstream reverted `miniafservice` in [commit `51d9faa`](https://github.com/Halium/android_vendor_halium_config/commit/51d9bfaa60dc275e78430961a5ceebb7c1d9c337), and the pinned [audioflingerglue](https://github.com/Halium/audioflingerglue/tree/15327dd9a40b064300835ddfe47c20c133c6d3aa) has no post-Android-10 updates. The pinned [libhybris](https://github.com/Halium/libhybris/tree/7598b31fa22ac0896efe9b0f41290c01283d3d82) root has no Android module definition. Therefore `miniafservice`, `libaudioflingerglue` and core `libhybris` are not added to `PRODUCT_PACKAGES`; static tests reject them pending new Halium 16 evidence. Core Hybris/rootfs integration and audio compatibility remain unresolved, not known build failures.
 
 Before the device lunch, the build calls `scripts/prepare-shiba-kernel.sh`. The preparation script reruns `verify-kernel-artifacts.sh`, requires the `hci_vhci.ko` entry in `vendor_dlkm.modules.load`, and copies the complete verified dist directory into `workdir/halium/device/google/shusky-kernels/6.1`, while preserving unrelated pinned files. It removes execute bits from copied files and compares every copied file against the dist. `SKIP_KERNEL_BUILD=1` and `SKIP_KERNEL_SYNC=1` prevent automatic stock Lineage kernel syncs/builds. Staging affects only ignored `workdir/` content and must never be committed. It is build integration, not packaging or runtime validation. The script stops rather than downloading proprietary files from an unverified source. Vendor files must also match the selected Android build and kernel module ABI.
+
+## Ubuntu Touch adaptation prerequisites
+
+The maintained [UBports porting guide](https://docs.ubports.com/en/latest/porting/build_and_boot/index.html) now describes a standalone kernel method rather than the older full-system and Halium-boot methods. The official adaptation tools produce boot-related partition images and a device tarball containing `partitions/` and `system/`; Ubuntu Touch rootfs recipes build the root filesystem separately. The generic Halium `system.img` must not be substituted for that rootfs or device tarball.
+
+`versions.env` pins the official Apache-2.0 adaptation tools at revision `585716f65a0fd5dc46efe7a552e4b5213fdbfb0d`. That revision declares Halium 15/16 toolchain support and defaults device tarballs to Ubuntu Touch `24.04-2.x`. After placing a checkout at `workdir/ubports-adaptation-tools`, run:
+
+```bash
+./scripts/validate-adaptation-tools.sh
+```
+
+The validator checks the exact revision and official origin, license, Halium 16 support, rootfs default, required device-tarball behavior and boot-image capabilities. It does not generate a rootfs or packaging metadata and does not establish Pixel port readiness.
+
+Two source-level gaps currently block a responsible shiba `deviceinfo` and packaging definition. First, the official `build-kernel.sh` expects Make/`modules_install`, whereas the verified Pixel kernel uses Kleaf and produces GKI/DLKM artifacts. Second, the pinned `make-bootimage.sh` recognizes a separate vendor-kernel-boot partition but never emits `vendor_kernel_boot.img`. A future source-only wrapper must preserve the verified Kleaf outputs and explicitly validate every required partition image. The pinned Zuma BoardConfig confirms header version 4 and separate init-boot, vendor-boot, vendor-kernel-boot and DTBO partitions, but no complete stock/built artifact and command-line mapping has been reviewed yet.
+
+Consequently this repository intentionally has no real `deviceinfo`, rootfs recipe, ramdisk/rootfs overlay, OTA metadata or packaging script. See [UBPORTS.md](UBPORTS.md) for sources, confirmed inputs/outputs and all remaining unknowns.
 
 ## Pin updates
 
