@@ -8,7 +8,8 @@ repo="${TEST_ROOT}/repo"
 build="${TEST_ROOT}/build"
 dist="${build}/kernel/out/shusky/dist"
 tools="${TEST_ROOT}/tools"
-bootimg_tools="${TEST_ROOT}/bootimg-tools"
+bootimg_tools="${BOOTIMG_TOOLS:-${TEST_ROOT}/bootimg-tools}"
+real_bootimg_tools="${BOOTIMG_TOOLS:-}"
 fixtures="${TEST_ROOT}/fixtures"
 mkdir -p "${repo}/scripts" "${TEST_ROOT}/bin"
 cp "${REPO_ROOT}/scripts/lib.sh" "${REPO_ROOT}/scripts/prepare-ubports-kernel.sh" "${repo}/scripts/"
@@ -61,7 +62,13 @@ done
 export MOCK_VALIDATOR_LOG="${TEST_ROOT}/validators.log"
 export MOCK_BOOTIMG_LOG="${TEST_ROOT}/bootimg.log"
 export FORBIDDEN_LOG="${TEST_ROOT}/forbidden.log"
-export PATH="${TEST_ROOT}/bin:${PATH}"
+if [[ -n "${real_bootimg_tools}" ]]; then
+    mkdir -p "${TEST_ROOT}/real-bin"
+    cp "${TEST_ROOT}/bin/make" "${TEST_ROOT}/bin/repo" "${TEST_ROOT}/real-bin/"
+    export PATH="${TEST_ROOT}/real-bin:${PATH}"
+else
+    export PATH="${TEST_ROOT}/bin:${PATH}"
+fi
 : >"${FORBIDDEN_LOG}"
 
 make_source() {
@@ -87,10 +94,23 @@ make_source() {
 }
 
 reset_fixture() {
-    rm -rf "${build}" "${tools}" "${bootimg_tools}" "${fixtures}"
-    mkdir -p "${dist}" "${tools}" "${bootimg_tools}/.git" "${fixtures}"
-    cp "${REPO_ROOT}/tests/fixtures/ubports_bootimg_mock.py" "${bootimg_tools}/mkbootimg.py"
-    cp "${REPO_ROOT}/tests/fixtures/ubports_bootimg_mock.py" "${bootimg_tools}/unpack_bootimg.py"
+    rm -rf "${build}" "${tools}" "${fixtures}"
+    mkdir -p "${dist}" "${tools}" "${fixtures}"
+    if [[ -z "${real_bootimg_tools}" ]]; then
+        rm -rf "${bootimg_tools}"
+        mkdir -p "${bootimg_tools}/.git"
+        cp "${REPO_ROOT}/tests/fixtures/ubports_bootimg_mock.py" "${bootimg_tools}/mkbootimg.py"
+        cp "${REPO_ROOT}/tests/fixtures/ubports_bootimg_mock.py" "${bootimg_tools}/unpack_bootimg.py"
+    else
+        [[ -d "${bootimg_tools}/.git" ]] || {
+            printf 'BOOTIMG_TOOLS is not a Git checkout: %s\n' "${bootimg_tools}" >&2
+            exit 1
+        }
+        [[ "$(git -C "${bootimg_tools}" rev-parse HEAD)" == "${UBPORTS_BOOTIMG_TOOLS_REVISION}" ]] || {
+            printf 'BOOTIMG_TOOLS does not match the reviewed revision\n' >&2
+            exit 1
+        }
+    fi
     printf 'mock-dtb' >"${fixtures}/dtb"
     : >"${fixtures}/bootconfig"
     printf 'mock-platform-ramdisk' >"${fixtures}/vendor_ramdisk00"
@@ -137,11 +157,21 @@ reset_fixture
 before="$(sha256sum "${dist}/vendor_kernel_boot.img")"
 run_wrapper "${build}/plan" >"${TEST_ROOT}/plan.log"
 [[ ! -e "${build}/plan/vendor_kernel_boot.img" ]]
-[[ "$(call_count mkbootimg)" == "0" ]]
-[[ "$(call_count unpack)" == "1" ]]
+if [[ -z "${real_bootimg_tools}" ]]; then
+    [[ "$(call_count mkbootimg)" == "0" ]]
+    [[ "$(call_count unpack)" == "1" ]]
+fi
 [[ "$(sha256sum "${dist}/vendor_kernel_boot.img")" == "${before}" ]]
 grep -F -- '--ramdisk_name ubports' "${build}/plan/command.txt" >/dev/null
-grep -F -- '--board_id0 0x1' "${build}/plan/command.txt" >/dev/null
+python3 - "${build}/plan/command.args" <<'PY'
+import os
+import sys
+from pathlib import Path
+raw = Path(sys.argv[1]).read_bytes()
+args = [os.fsdecode(value) for value in raw[:-1].split(b'\0')]
+assert int(args[args.index('--board_id0') + 1], 0) == 1
+assert int(args[args.index('--board_id15') + 1], 0) == 0x10
+PY
 grep -F 'Plan only; no image generated' "${TEST_ROOT}/plan.log" >/dev/null
 grep -F 'verify-kernel' "${MOCK_VALIDATOR_LOG}" >/dev/null
 grep -F "validate-tools ${tools}" "${MOCK_VALIDATOR_LOG}" >/dev/null
@@ -150,8 +180,10 @@ reset_fixture
 before="$(sha256sum "${dist}/vendor_kernel_boot.img")"
 run_wrapper "${build}/execute" --execute >"${TEST_ROOT}/execute.log"
 [[ -s "${build}/execute/vendor_kernel_boot.img" ]]
-[[ "$(call_count mkbootimg)" == "1" ]]
-[[ "$(call_count unpack)" == "2" ]]
+if [[ -z "${real_bootimg_tools}" ]]; then
+    [[ "$(call_count mkbootimg)" == "1" ]]
+    [[ "$(call_count unpack)" == "2" ]]
+fi
 [[ "$(sha256sum "${dist}/vendor_kernel_boot.img")" == "${before}" ]]
 cmp "${fixtures}/dtb" "${build}/execute/verify/dtb"
 cmp "${fixtures}/bootconfig" "${build}/execute/verify/bootconfig"
@@ -167,9 +199,15 @@ args = [os.fsdecode(value) for value in raw[:-1].split(b'\0')]
 names = [args[index + 1] for index, value in enumerate(args[:-1]) if value == '--ramdisk_name']
 assert names == ['', 'ubports'], names
 assert args.count('--vendor_ramdisk_fragment') == 2
-assert args[args.index('--board_id0') + 1] == '0x1'
-assert args[args.index('--board_id15') + 1] == '0x10'
+assert int(args[args.index('--board_id0') + 1], 0) == 1
+assert int(args[args.index('--board_id15') + 1], 0) == 0x10
 PY
+
+if [[ -n "${real_bootimg_tools}" ]]; then
+    [[ ! -s "${FORBIDDEN_LOG}" ]]
+    printf 'Real bootimg tools wrapper tests passed (synthetic image only)\n'
+    exit 0
+fi
 
 reset_fixture
 make_source ubports

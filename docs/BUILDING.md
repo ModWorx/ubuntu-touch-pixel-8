@@ -87,7 +87,7 @@ The maintained [UBports porting guide](https://docs.ubports.com/en/latest/portin
 
 The validator checks the exact revision and official origin, license, Halium 16 support, rootfs default, required device-tarball behavior and boot-image capabilities. It does not generate a rootfs or packaging metadata and does not establish Pixel port readiness.
 
-Full adaptation remains blocked by the official `build-kernel.sh` Make/`modules_install` assumption and by the pinned `make-bootimage.sh` lack of `vendor_kernel_boot.img` output. `scripts/prepare-ubports-kernel.sh` now addresses only the second gap for one narrow case: it can plan or execute the addition of one named ramdisk fragment to an exact footerless vendor-v4 image. It requires the reviewed boot-image tools pin, preserves existing metadata and board IDs, verifies output bytes, and checks that input artifacts remain unchanged. Only mocked binary tests have run; no real wrapper output exists.
+Full adaptation remains blocked by the official `build-kernel.sh` Make/`modules_install` assumption and by the pinned `make-bootimage.sh` lack of `vendor_kernel_boot.img` output. `scripts/prepare-ubports-kernel.sh` now addresses only the second gap for one narrow case: it can plan or execute the addition of one named ramdisk fragment to an exact footerless vendor-v4 image. It requires the reviewed boot-image tools pin, preserves existing metadata and board IDs, verifies output bytes, and checks that input artifacts remain unchanged. Mocked failure tests and a real-tool synthetic-image execute/verify test pass; no real Kleaf/stock integration output exists.
 
 The wrapper does not replace existing fragments, handle AVB footers or partition padding, generate the other boot images, install modules, or build a device tarball. The pinned Zuma BoardConfig confirms header version 4 and separate init-boot, vendor-boot, vendor-kernel-boot and DTBO partitions, but no complete stock/built artifact and command-line mapping has been reviewed yet. See [UBPORTS.md](UBPORTS.md) for the exact wrapper interface, restrictions and test coverage.
 
@@ -103,5 +103,14 @@ The pins in `versions.env` and `manifests/shiba.xml` are initial reviewed revisi
 ./scripts/verify.sh
 ./scripts/verify-kernel-artifacts.sh
 ```
+
+When the pinned boot-image tools are restored, the optional real-tool synthetic test is:
+
+```bash
+BOOTIMG_TOOLS="$PWD/workdir/android_system_tools_mkbootimg" \
+  ./tests/test-prepare-ubports-kernel.sh
+```
+
+This runs the actual wrapper with the actual pinned `mkbootimg.py` and `unpack_bootimg.py` on a generated synthetic vendor-v4 image. The complete Kleaf-dist and adaptation-tools validators remain mocked in this mode, so it is a tool-compatibility test, not Pixel integration. The default `verify.sh` run continues to use only the independent mock.
 
 Static verification does not prove that the kernel or Android images compile, boot or support hardware. After a successful kernel build, `verify-kernel-artifacts.sh` checks the five image headers, `hci_vhci.ko`, both KMI violation markers, every common and device-only fragment option in the generated base/mixed configs, and every custom symbol in both raw KMI lists. It requires exactly one matching Bazel `k8-fastbuild/bin` directory so stale output roots cannot be checked accidentally. No packaging or flashing script is included until the required artifacts have actually been produced and inspected.

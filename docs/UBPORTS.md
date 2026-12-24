@@ -76,4 +76,13 @@ Real execution requires all of the following:
 
 Execute mode verifies the output binary directly and through a fresh unpack: preserved header fields, DTB, bootconfig, existing fragment bytes/metadata/board IDs and the added fragment bytes must all match. It also hashes the complete dist and source before and after to detect mutation. This is static verification only; no AVB footer is added, and no boot or hardware result is claimed.
 
-`tests/test-prepare-ubports-kernel.sh` uses the independent binary-format mock in `tests/fixtures/ubports_bootimg_mock.py`. Passing cases cover plan-only and execute/verify behavior. Failure cases cover duplicate or unsafe names, wrong header versions, wrong tool revisions/origins, trailing source/output data, unsafe or nonempty outputs, validator failures, missing ramdisks and source mutation. The tests also place forbidden `make` and `repo` commands in `PATH` to prove the wrapper does not invoke them. No real Pixel image or real wrapper output has been generated.
+`tests/test-prepare-ubports-kernel.sh` uses the independent binary-format mock in `tests/fixtures/ubports_bootimg_mock.py` by default. Passing cases cover plan-only and execute/verify behavior. Failure cases cover duplicate or unsafe names, wrong header versions, wrong tool revisions/origins, trailing source/output data, unsafe or nonempty outputs, validator failures, missing ramdisks and source mutation. The tests also place forbidden `make` and `repo` commands in `PATH` to prove the wrapper does not invoke them.
+
+An optional real-tool mode runs the same wrapper with the actual pinned tools on a generated synthetic image:
+
+```bash
+BOOTIMG_TOOLS="$PWD/workdir/android_system_tools_mkbootimg" \
+  ./tests/test-prepare-ubports-kernel.sh
+```
+
+This mode passed on 2026-12-24 using the real `mkbootimg.py` and `unpack_bootimg.py` at `40a19c4c5ffe8b86c6c61318c8aa4ffe35d6e7ad`, including plan generation, execution, fresh unpacking and preserved/added fragment comparisons. The complete Kleaf-dist and adaptation-tools validators remain mocked in this mode. It is therefore a real-tool compatibility result on a synthetic image, not a Pixel integration result; no real Kleaf/stock output, boot test or hardware test exists.
