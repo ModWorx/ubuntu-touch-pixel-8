@@ -125,5 +125,6 @@ PY
 "${REPO_ROOT}/tests/test-prepare-shiba-kernel.sh"
 "${REPO_ROOT}/tests/test-kernel-artifacts.sh"
 "${REPO_ROOT}/tests/test-adaptation-tools.sh"
+"${REPO_ROOT}/tests/test-prepare-ubports-kernel.sh"
 git -C "${REPO_ROOT}" diff --check
 printf 'Static verification passed\n'

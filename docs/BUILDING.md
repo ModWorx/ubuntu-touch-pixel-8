@@ -87,9 +87,11 @@ The maintained [UBports porting guide](https://docs.ubports.com/en/latest/portin
 
 The validator checks the exact revision and official origin, license, Halium 16 support, rootfs default, required device-tarball behavior and boot-image capabilities. It does not generate a rootfs or packaging metadata and does not establish Pixel port readiness.
 
-Two source-level gaps currently block a responsible shiba `deviceinfo` and packaging definition. First, the official `build-kernel.sh` expects Make/`modules_install`, whereas the verified Pixel kernel uses Kleaf and produces GKI/DLKM artifacts. Second, the pinned `make-bootimage.sh` recognizes a separate vendor-kernel-boot partition but never emits `vendor_kernel_boot.img`. A future source-only wrapper must preserve the verified Kleaf outputs and explicitly validate every required partition image. The pinned Zuma BoardConfig confirms header version 4 and separate init-boot, vendor-boot, vendor-kernel-boot and DTBO partitions, but no complete stock/built artifact and command-line mapping has been reviewed yet.
+Full adaptation remains blocked by the official `build-kernel.sh` Make/`modules_install` assumption and by the pinned `make-bootimage.sh` lack of `vendor_kernel_boot.img` output. `scripts/prepare-ubports-kernel.sh` now addresses only the second gap for one narrow case: it can plan or execute the addition of one named ramdisk fragment to an exact footerless vendor-v4 image. It requires the reviewed boot-image tools pin, preserves existing metadata and board IDs, verifies output bytes, and checks that input artifacts remain unchanged. Only mocked binary tests have run; no real wrapper output exists.
 
-Consequently this repository intentionally has no real `deviceinfo`, rootfs recipe, ramdisk/rootfs overlay, OTA metadata or packaging script. See [UBPORTS.md](UBPORTS.md) for sources, confirmed inputs/outputs and all remaining unknowns.
+The wrapper does not replace existing fragments, handle AVB footers or partition padding, generate the other boot images, install modules, or build a device tarball. The pinned Zuma BoardConfig confirms header version 4 and separate init-boot, vendor-boot, vendor-kernel-boot and DTBO partitions, but no complete stock/built artifact and command-line mapping has been reviewed yet. See [UBPORTS.md](UBPORTS.md) for the exact wrapper interface, restrictions and test coverage.
+
+Consequently this repository intentionally has no real `deviceinfo`, rootfs recipe, ramdisk/rootfs overlay, OTA metadata or packaging script. The new wrapper is a source-only repack tool, not a packaging or flashing path.
 
 ## Pin updates
 

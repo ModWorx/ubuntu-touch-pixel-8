@@ -114,3 +114,8 @@ SPDX-License-Identifier = "Apache-2.0"
 path = "tests/fixtures/shusky-AndroidProducts.mk"
 SPDX-FileCopyrightText = "2019 The Android Open-Source Project"
 SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "tests/fixtures/ubports_bootimg_mock.py"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
