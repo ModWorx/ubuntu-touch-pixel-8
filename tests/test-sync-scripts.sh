@@ -4,7 +4,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TEST_ROOT="$(mktemp -d)"
 trap 'rm -rf "${TEST_ROOT}"' EXIT
-mkdir -p "${TEST_ROOT}/repo/scripts" "${TEST_ROOT}/repo/manifests" "${TEST_ROOT}/bin"
+export HOME="${TEST_ROOT}/home"
+mkdir -p "${HOME}/bin" "${TEST_ROOT}/repo/scripts" "${TEST_ROOT}/repo/manifests" "${TEST_ROOT}/bin"
 cp "${REPO_ROOT}/scripts/lib.sh" "${REPO_ROOT}/scripts/sync-halium.sh" "${REPO_ROOT}/scripts/sync-kernel.sh" "${TEST_ROOT}/repo/scripts/"
 cp "${REPO_ROOT}/versions.env" "${TEST_ROOT}/repo/"
 cp "${REPO_ROOT}/manifests/shiba.xml" "${TEST_ROOT}/repo/manifests/"
