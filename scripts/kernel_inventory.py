@@ -895,7 +895,8 @@ def dts_inventory(path):
     text = path.read_text(errors='replace')
     compatible_values = set()
     for statement in re.findall(r'\bcompatible\s*=\s*(.*?);', text, re.DOTALL):
-        compatible_values.update(re.findall(r'"([^"]+)"', statement))
+        for value in re.findall(r'"([^"]+)"', statement):
+            compatible_values.update(part for part in value.split(r'\0') if part)
     property_names = (
         'iommu-max-align-shift',
         'iif_mailbox',
@@ -916,6 +917,37 @@ def dts_inventory(path):
         'compatible_values': sorted(compatible_values),
         'compatible_count': len(compatible_values),
         'property_hits': {name: hits for name, hits in property_hits.items() if hits},
+    }
+
+
+def compare_compatible_sets(base_values, overlay_values, merged_values):
+    base_values = set(base_values)
+    overlay_values = set(overlay_values)
+    merged_values = set(merged_values)
+    inputs = base_values | overlay_values
+    return {
+        'base_count': len(base_values),
+        'overlay_count': len(overlay_values),
+        'base_overlay_overlap_count': len(base_values & overlay_values),
+        'input_union_count': len(inputs),
+        'merged_count': len(merged_values),
+        'input_values_absent_from_merged': sorted(inputs - merged_values),
+        'merged_values_absent_from_inputs': sorted(merged_values - inputs),
+    }
+
+
+def decompile_dtb(dtc, source, destination):
+    result = subprocess.run(
+        [str(dtc), '-I', 'dtb', '-O', 'dts', '-o', str(destination), str(source)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    return {
+        'returncode': result.returncode,
+        'stdout': result.stdout,
+        'stderr': result.stderr,
+        'destination': str(destination),
     }
 
 
@@ -984,9 +1016,21 @@ def run_dtbo(args):
         print(f'  base DTBs: {len(pieces)}; overlay: {overlay.name}; overlays applied: no')
         print('  Inspect ufdt_help in dtbo-merge.json before using --apply-overlays.')
         return
+    overlay_dts = output / 'overlay.dts'
+    overlay_decompilation = decompile_dtb(dtc, overlay, overlay_dts)
+    if overlay_decompilation['returncode'] != 0:
+        raise ValueError(f'overlay decompilation failed: {overlay_decompilation["stderr"]}')
+    overlay_inventory = dts_inventory(overlay_dts)
+    overlay_values = set(overlay_inventory['compatible_values'])
     results = []
     for piece in pieces:
         base = Path(piece['path'])
+        base_dts = output / f'base-{piece["index"]:02d}.dts'
+        base_decompilation = decompile_dtb(dtc, base, base_dts)
+        if base_decompilation['returncode'] != 0:
+            raise ValueError(f'base decompilation failed for {base}: {base_decompilation["stderr"]}')
+        base_inventory = dts_inventory(base_dts)
+        base_values = set(base_inventory['compatible_values'])
         merged = output / f'merged-{piece["index"]:02d}.dtb'
         decompiled = output / f'merged-{piece["index"]:02d}.dts'
         apply_result = subprocess.run(
@@ -998,26 +1042,28 @@ def run_dtbo(args):
         result = {
             'base': piece,
             'overlay': str(overlay),
+            'base_decompilation': base_decompilation,
+            'base_dts_inventory': base_inventory,
             'apply_returncode': apply_result.returncode,
             'apply_stdout': apply_result.stdout,
             'apply_stderr': apply_result.stderr,
             'merged': str(merged),
         }
         if apply_result.returncode == 0:
-            dtc_result = subprocess.run(
-                [str(dtc), '-I', 'dtb', '-O', 'dts', '-o', str(decompiled), str(merged)],
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
+            dtc_result = decompile_dtb(dtc, merged, decompiled)
             result.update({
-                'dtc_returncode': dtc_result.returncode,
-                'dtc_stdout': dtc_result.stdout,
-                'dtc_stderr': dtc_result.stderr,
+                'dtc_returncode': dtc_result['returncode'],
+                'dtc_stdout': dtc_result['stdout'],
+                'dtc_stderr': dtc_result['stderr'],
                 'decompiled': str(decompiled),
             })
-            if dtc_result.returncode == 0 and decompiled.is_file():
+            if dtc_result['returncode'] == 0 and decompiled.is_file():
                 result['dts_inventory'] = dts_inventory(decompiled)
+                result['compatible_comparison'] = compare_compatible_sets(
+                    base_values,
+                    overlay_values,
+                    result['dts_inventory']['compatible_values'],
+                )
         results.append(result)
     report = {
         'dtb_image': str(dist / 'dtb.img'),
@@ -1025,6 +1071,8 @@ def run_dtbo(args):
         'overlay': str(overlay),
         'overlay_sha256': sha256_file(overlay),
         'overlay_fdt': overlay_fdt,
+        'overlay_decompilation': overlay_decompilation,
+        'overlay_dts_inventory': overlay_inventory,
         'ufdt_help_returncode': help_result.returncode,
         'ufdt_help': help_text,
         'named_bases': named_bases,
@@ -1036,6 +1084,8 @@ def run_dtbo(args):
             'A successful overlay application and decompilation does not select the bootloader base or prove runtime driver probing.',
             'Using the individual overlay does not verify the 19-entry dtbo.img container or its bootloader selection metadata.',
             'All four bases are tested read-only; board/revision selection remains a separate review.',
+            'Compatible-set differences can be intentional property replacement and require target-source review.',
+            'Libufdt applies overlay fragments, not arbitrary overlay-root properties such as board_id and board_rev selection metadata.',
         ],
     }
     (output / 'dtbo-merge.json').write_text(json.dumps(report, indent=2, sort_keys=True) + '\n')
@@ -1043,7 +1093,8 @@ def run_dtbo(args):
     print(f'  base DTBs: {len(pieces)}; overlay: {overlay.name}')
     for result in results:
         compatible_count = result.get('dts_inventory', {}).get('compatible_count', 'not-run')
-        print(f'  base-{result["base"]["index"]:02d}: apply={result["apply_returncode"]} dtc={result.get("dtc_returncode", "not-run")} compatible={compatible_count}')
+        comparison = result.get('compatible_comparison', {})
+        print(f'  base-{result["base"]["index"]:02d}: apply={result["apply_returncode"]} dtc={result.get("dtc_returncode", "not-run")} compatible={compatible_count} input_union={comparison.get("input_union_count", "not-run")} input_not_merged={len(comparison.get("input_values_absent_from_merged", []))}')
     print('  This does not prove bootloader base selection or runtime driver binding.')
 
 

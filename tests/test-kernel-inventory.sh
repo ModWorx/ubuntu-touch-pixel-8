@@ -8,6 +8,7 @@ trap 'rm -rf "${TEST_ROOT}"' EXIT
 python3 - "${REPO_ROOT}" "${TEST_ROOT}" <<'PY'
 import json
 import os
+import runpy
 import struct
 import subprocess
 import sys
@@ -17,6 +18,16 @@ from pathlib import Path
 repo = Path(sys.argv[1])
 root = Path(sys.argv[2])
 script = repo / 'scripts/kernel_inventory.py'
+inventory = runpy.run_path(str(script))
+sample_dts = root / 'string-list.dts'
+sample_dts.write_text(r'/ { node { compatible = "one\0two"; }; };')
+assert inventory['dts_inventory'](sample_dts)['compatible_values'] == ['one', 'two']
+comparison = inventory['compare_compatible_sets'](
+    {'base', 'old'}, {'overlay'}, {'base', 'overlay', 'new'},
+)
+assert comparison['input_union_count'] == 3, comparison
+assert comparison['input_values_absent_from_merged'] == ['old'], comparison
+assert comparison['merged_values_absent_from_inputs'] == ['new'], comparison
 dist = root / 'dist'
 bin_dir = root / 'bin'
 dist.mkdir()
@@ -287,7 +298,7 @@ done
 cat >"$out" <<'EOF'
 /dts-v1/;
 / {
-    compatible = "google,ZUMA SHIBA", "google,ZUMA";
+    compatible = "google,ZUMA SHIBA\\0google,ZUMA";
     lwis,iommu-best-fit-algo;
     iommu-max-align-shift = <0x08>;
 };
@@ -325,6 +336,12 @@ assert report['base_pieces'][0]['named_matches'] == ['zuma-a0-foplp.dtb'], repor
 assert report['base_pieces'][1]['named_matches'] == ['zuma-b0-foplp.dtb'], report['base_pieces']
 assert all(item['apply_returncode'] == 0 and item['dtc_returncode'] == 0 for item in report['results']), report['results']
 assert all(item['dts_inventory']['compatible_count'] == 2 for item in report['results']), report['results']
+assert report['overlay_decompilation']['returncode'] == 0, report['overlay_decompilation']
+assert report['overlay_dts_inventory']['compatible_count'] == 2, report['overlay_dts_inventory']
+assert all(item['base_dts_inventory']['compatible_count'] == 2 for item in report['results']), report['results']
+assert all(item['compatible_comparison']['input_union_count'] == 2 for item in report['results']), report['results']
+assert all(not item['compatible_comparison']['input_values_absent_from_merged'] for item in report['results']), report['results']
+assert all(not item['compatible_comparison']['merged_values_absent_from_inputs'] for item in report['results']), report['results']
 assert all('iommu-max-align-shift' in item['dts_inventory']['property_hits'] for item in report['results']), report['results']
 assert 'Usage:' in report['ufdt_help'], report['ufdt_help']
 

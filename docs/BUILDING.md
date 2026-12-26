@@ -140,7 +140,7 @@ python3 scripts/kernel_inventory.py dtbo \
   --output "$OUT/dtbo"
 ```
 
-The resulting `dtbo-merge.json` and `merged-*.dts` files provide static compatible/property inventories for every tested base. They do not select the bootloader's base DTB, verify the 19-entry `dtbo.img` container/selection metadata, prove a correct merged runtime tree, or demonstrate driver probing. The default overlay is `zuma-shiba-mp.dtbo`; use `--overlay` only for a separately reviewed overlay.
+The resulting `dtbo-merge.json` and `merged-*.dts` files provide static compatible/property inventories for every tested base. The report splits dtc’s literal `\0` string-list separators and compares base, overlay, input-union and merged compatible sets in both directions. Differences can be intentional property replacements and require target-source review; they are not automatically data loss. Libufdt applies overlay fragments rather than arbitrary overlay-root properties, so `board_id` and `board_rev` can remain selection metadata outside the merged root. These results do not select the bootloader's base DTB, verify the 19-entry `dtbo.img` container/selection metadata, prove a correct merged runtime tree, or demonstrate driver probing. The default overlay is `zuma-shiba-mp.dtbo`; use `--overlay` only for a separately reviewed overlay.
 
 ## Ubuntu Touch adaptation prerequisites
 
