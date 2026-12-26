@@ -45,6 +45,12 @@ Read-only stock-versus-Kleaf inspection established the following:
 
 Consequently the stock and Kleaf kernels, modules and DTBO/DTB data must not be mixed, and the factory images must not be passed directly to the current footerless wrapper. Full module/provider-consumer CRC validation, stock DTBO provenance and driver-binding review, command-line/rootfs requirements, and a separately authorized trusted-AVB plan remain open. No real wrapper output, device-specific image, boot test or hardware validation follows from this comparison.
 
+### Shiba MP Kleaf DTBO merge result
+
+At `4d8a2f9`, the external PC applied `zuma-shiba-mp.dtbo` read-only to all four split Kleaf base DTBs. Every application and merged decompilation returned zero. Each base had 160 compatible values and the overlay had 48, with no overlap: the 208-value input union became 206 merged values. The only input values absent from every merged result were `google,zuma` and `samsung,s6e3hc3`; no merged-only values appeared.
+
+The root fragment targets `/` and replaces `google,zuma` with `google,ZUMA SHIBA` and `google,ZUMA`. The panel difference is overlay-internal rather than a pre-existing base-00 property: binary fixups map fragments 84 and 86 to the same `drmdsim0` symbol, resolved by base-00 to `/drmdsim@19440000`. Fragment 84 supplies `samsung,s6e3hc3`; fragment 86 supplies `google,bigsurf`, which is the value present in the merged `/drmdsim@19440000/panel@0`. Fragments 85 and 87 similarly target `drmdsim1` (`/drmdsim@19450000`), where `samsung,s6e3hc3-c10` remains present. This reconciles the compatible sets but does not prove bootloader selection, the 19-entry container, runtime driver binding or hardware support. Each merged decompilation emitted 931 dtc warning lines and no non-warning lines; those warnings remain a separate review item.
+
 ### Artifact line decision: Kleaf-only (2026-12-26)
 
 The selected port line is **Kleaf-only** for kernel-related artifacts. The official BP4A factory images and the LineageOS BP4A text metadata are references, not sources to mix into this line. This decision closes the architecture choice, not the remaining binary and integration validation.
