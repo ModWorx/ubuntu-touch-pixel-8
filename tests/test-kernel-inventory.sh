@@ -28,7 +28,7 @@ ELF_SYMBOL = struct.Struct('<IBBHQQ')
 MODVERSION = struct.Struct('<Q56s')
 
 
-def make_elf(path, vermagic, depends, versions, undefined, import_ns=''):
+def make_elf(path, vermagic, depends, versions, undefined, import_ns='', softdep=''):
     names = ['', '.modinfo', '__versions', '.symtab', '.strtab', '.shstrtab']
     shstr = b'\0'.join(name.encode() for name in names) + b'\0'
     name_offsets = {}
@@ -39,6 +39,8 @@ def make_elf(path, vermagic, depends, versions, undefined, import_ns=''):
     modinfo = f'vermagic={vermagic}\0depends={depends}\0'.encode()
     if import_ns:
         modinfo += f'import_ns={import_ns}\0'.encode()
+    if softdep:
+        modinfo += f'softdep={softdep}\0'.encode()
     version_data = b''.join(MODVERSION.pack(int(crc, 16), symbol.encode()) for symbol, crc in versions)
     strings = b'\0'
     string_offsets = {}
@@ -91,12 +93,13 @@ make_elf(
         ('module_layout', '11111111'), ('alpha_dep', '22222222'), ('missing', '33333333'),
         ('namespaced', '88888888'), ('bad_namespaced', '99999999'),
     ],
-    ['module_layout', 'alpha_dep', 'missing', 'unversioned', 'namespaced', 'bad_namespaced'],
+    ['alpha_dep', 'missing', 'unversioned', 'namespaced', 'bad_namespaced'],
     import_ns='TEST_NS',
+    softdep='pre: optional_dep optional_builtin',
 )
 make_elf(
     dist / 'beta.ko', vermagic, 'missing_dep',
-    [('module_layout', '11111111'), ('beta_dep', '55555555'), ('conflict', '66666666')],
+    [('module_layout', '11111111'), ('beta_dep', '55555555'), ('conflict', '66666666'), ('ghost', '44444444')],
     ['module_layout', 'beta_dep', 'conflict'],
 )
 (dist / 'vmlinux').write_bytes(b'prefix Linux version 6.1.124-test SMP PREEMPT suffix')
@@ -104,6 +107,7 @@ base_lines = (
     symvers_line('11111111', 'module_layout')
     + symvers_line('44444444', 'beta_dep')
     + symvers_line('66666666', 'conflict')
+    + symvers_line('44444444', 'ghost')
     + symvers_line('88888888', 'namespaced', namespace='TEST_NS')
     + symvers_line('99999999', 'bad_namespaced', namespace='OTHER_NS')
 )
@@ -111,6 +115,7 @@ mixed_lines = (
     symvers_line('11111111', 'module_layout')
     + symvers_line('44444444', 'beta_dep')
     + symvers_line('77777777', 'conflict')
+    + symvers_line('44444444', 'ghost')
 )
 base_path = bin_dir / 'aosp/kernel_aarch64/Module.symvers'
 mixed_path = bin_dir / 'private/devices/google/shusky/kernel/Module.symvers'
@@ -125,6 +130,7 @@ module_map.parent.mkdir(parents=True)
 module_map.write_text(symvers_line('22222222', 'alpha_dep', 'beta'))
 for name in ('modules.load', 'vendor_kernel_boot.modules.load', 'system_dlkm.modules.load', 'vendor_dlkm.modules.load'):
     (dist / name).write_text('kernel/alpha.ko\nkernel/beta.ko\n')
+(dist / 'modules.builtin').write_text('kernel/optional_builtin.ko\n')
 
 
 def newc_entry(name, payload, mode=0o100644):
@@ -201,10 +207,18 @@ assert summary['status_counts'] == {
     'conflicting_crcs': 1,
     'crc_mismatch': 1,
     'missing_provider': 1,
-    'ok': 5,
+    'ok': 6,
 }, summary['status_counts']
 assert summary['vermagic_mismatches'] == [], summary['vermagic_mismatches']
 assert len(summary['dependency_issues']) == 1, summary['dependency_issues']
+assert len(summary['softdep_review']) == 2, summary['softdep_review']
+assert summary['softdep_status_counts'] == {
+    'optional_softdep_listed_in_modules_builtin': 1,
+    'optional_softdep_not_in_dist_or_modules_builtin': 1,
+}, summary['softdep_status_counts']
+assert summary['builtin_errors'] == [], summary['builtin_errors']
+assert summary['modpost_synthesized_version_symbols'] == ['module_layout'], summary
+assert summary['versioned_not_undefined'] == [{'module': 'beta.ko', 'symbols': ['ghost']}], summary['versioned_not_undefined']
 assert len(summary['namespace_issues']) == 1, summary['namespace_issues']
 assert summary['namespace_issues'][0]['symbol'] == 'bad_namespaced', summary['namespace_issues']
 assert summary['map_conflict_count'] >= 1, summary['map_conflict_count']

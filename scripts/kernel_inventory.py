@@ -19,6 +19,7 @@ ELF_SECTION = struct.Struct('<IIQQQQIIQQ')
 ELF_SYMBOL = struct.Struct('<IBBHQQ')
 MODVERSION = struct.Struct('<Q56s')
 FDT_HEADER = struct.Struct('>10I')
+MODPOST_SYNTHESIZED_VERSION_SYMBOLS = frozenset({'module_layout'})
 
 
 def sha256_bytes(data):
@@ -236,6 +237,22 @@ def read_load_list(path):
             continue
         entries.append(value)
     return entries, errors
+
+
+def read_builtin_modules(path):
+    names = set()
+    errors = []
+    if not path.is_file():
+        return names, [f'missing built-in module list: {path}']
+    for line_number, line in enumerate(path.read_text(errors='replace').splitlines(), 1):
+        value = line.strip()
+        if not value or value.startswith('#'):
+            continue
+        if not value.endswith('.ko'):
+            errors.append(f'{path}:{line_number}: not a module path: {line!r}')
+            continue
+        names.add(normalized_module_name(value))
+    return names, errors
 
 
 def read_cpio_modules(path):
@@ -609,17 +626,19 @@ def run_kmi(args):
         version_names = {version['symbol'] for version in module['versions']}
         undefined_names = set(module['undefined'])
         missing_versions = sorted(undefined_names - version_names)
-        extra_versions = sorted(version_names - undefined_names)
+        extra_versions = sorted(version_names - undefined_names - MODPOST_SYNTHESIZED_VERSION_SYMBOLS)
         if missing_versions:
             undefined_without_version.append({'module': module['relative_path'], 'symbols': missing_versions})
         if extra_versions:
             versioned_not_undefined.append({'module': module['relative_path'], 'symbols': extra_versions})
+    builtin_modules, builtin_errors = read_builtin_modules(dist / 'modules.builtin')
     status_counts = Counter()
     base_kernel_status_counts = Counter()
     mixed_kernel_status_counts = Counter()
     issue_counts = Counter()
     vermagic_counts = Counter(module['vermagic'] for module in modules)
     dependency_issues = []
+    softdep_review = []
     namespace_issues = []
     records_path = output / 'kmi-records.jsonl'
     issues_path = output / 'kmi-issues.jsonl'
@@ -687,11 +706,17 @@ def run_kmi(args):
                     continue
                 normalized = normalized_module_name(softdep)
                 if normalized not in module_by_name:
-                    dependency_issues.append({
+                    issue = (
+                        'optional_softdep_listed_in_modules_builtin'
+                        if normalized in builtin_modules
+                        else 'optional_softdep_not_in_dist_or_modules_builtin'
+                    )
+                    softdep_review.append({
                         'module': module['relative_path'],
                         'dependency': softdep,
-                        'issue': 'softdep_missing_from_dist',
+                        'issue': issue,
                     })
+    softdep_status_counts = Counter(item['issue'] for item in softdep_review)
     load_lists = {}
     load_errors = []
     for name in ('modules.load', 'vendor_kernel_boot.modules.load', 'system_dlkm.modules.load', 'vendor_dlkm.modules.load'):
@@ -779,6 +804,11 @@ def run_kmi(args):
         'issue_counts': dict(sorted(issue_counts.items())),
         'issue_record_count': issue_record_count,
         'dependency_issues': dependency_issues,
+        'softdep_review': softdep_review,
+        'softdep_status_counts': dict(sorted(softdep_status_counts.items())),
+        'modules_builtin_count': len(builtin_modules),
+        'builtin_errors': builtin_errors,
+        'modpost_synthesized_version_symbols': sorted(MODPOST_SYNTHESIZED_VERSION_SYMBOLS),
         'namespace_issues': namespace_issues,
         'undefined_without_version': undefined_without_version,
         'versioned_not_undefined': versioned_not_undefined,
@@ -797,6 +827,8 @@ def run_kmi(args):
             'A provider match does not establish partition availability, load order or runtime binding; review the archive/load-list reports separately.',
             'Each archive report names its source; staging archives are not DLKM images, and derived CPIO is not a fresh image extraction.',
             'Symbols without a __versions record are reported as undefined but are not asserted to require a CRC provider.',
+            'Pinned modpost.c:1814-1822 explicitly synthesizes module_layout for modversions, so that record is excluded only from the final-ELF undefined-symbol anomaly check.',
+            'Optional softdep targets absent from dist are review entries, not hard dependency failures; modules.builtin classification does not replace source/config review.',
         ],
     }
     (output / 'kmi-summary.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + '\n')
@@ -811,7 +843,8 @@ def run_kmi(args):
     print(f'  combined/namespace issue records: {issue_record_count}; kernel/mixed map conflicts: {len(map_conflicts)}; map parse errors: {len(map_errors)}')
     print(f'  vermagic mismatches against vmlinux release {release or "<not found>"}: {len(vermagic_mismatches)}')
     print(f'  input hash changes: {len(input_hash_changes)}')
-    print(f'  dependency issues: {len(dependency_issues)}; namespace issues: {len(namespace_issues)}; load-list errors: {len(load_errors)}')
+    print(f'  hard dependency issues: {len(dependency_issues)}; namespace issues: {len(namespace_issues)}; load-list errors: {len(load_errors)}')
+    print(f'  optional softdep review: {len(softdep_review)}; statuses: {dict(sorted(softdep_status_counts.items()))}; modules.builtin errors: {len(builtin_errors)}')
     print(f'  undefined without __versions: {len(undefined_without_version)} modules; versioned but not undefined: {len(versioned_not_undefined)} modules')
     for label, report in archives.items():
         print(f'  {label}: {report["module_entries"]} entries, {len(report["hash_mismatches"])} hash mismatches, {len(report["errors"])} errors')
