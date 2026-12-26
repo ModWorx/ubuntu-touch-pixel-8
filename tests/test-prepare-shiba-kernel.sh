@@ -68,6 +68,21 @@ snapshot >"${TEST_ROOT}/after-rerun"
 cmp "${TEST_ROOT}/before-rerun" "${TEST_ROOT}/after-rerun"
 [[ "$(grep -c '^called$' "${VERIFY_LOG}")" == "2" ]]
 
+for artifact in init_boot.img fips140.ko; do
+    printf 'unexpected stock artifact\n' >"${target}/${artifact}"
+    snapshot >"${TEST_ROOT}/before-unexpected-${artifact}"
+    verify_calls="$(grep -c '^called$' "${VERIFY_LOG}")"
+    if run_prepare 0 >"${TEST_ROOT}/unexpected-${artifact}.log" 2>&1; then
+        printf 'staging succeeded with unexpected binary %s\n' "${artifact}" >&2
+        exit 1
+    fi
+    snapshot >"${TEST_ROOT}/after-unexpected-${artifact}"
+    cmp "${TEST_ROOT}/before-unexpected-${artifact}" "${TEST_ROOT}/after-unexpected-${artifact}"
+    [[ "$(grep -c '^called$' "${VERIFY_LOG}")" == "${verify_calls}" ]]
+    grep -F 'outside the verified Kleaf dist' "${TEST_ROOT}/unexpected-${artifact}.log" >/dev/null
+    rm "${target}/${artifact}"
+done
+
 printf 'changed after staging\n' >"${dist}/boot.img"
 snapshot >"${TEST_ROOT}/before-verifier-failure"
 if run_prepare 1 >"${TEST_ROOT}/verifier-failure.log" 2>&1; then

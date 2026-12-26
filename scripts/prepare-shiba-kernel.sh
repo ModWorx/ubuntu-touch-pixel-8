@@ -20,6 +20,15 @@ for artifact in "${required_artifacts[@]}"; do
 done
 grep -Fx 'kernel/drivers/bluetooth/hci_vhci.ko' "${kernel_dist}/vendor_dlkm.modules.load" >/dev/null ||
     die "kernel dist vendor_dlkm.modules.load does not include hci_vhci.ko"
+while IFS= read -r -d '' staged; do
+    relative="${staged#"${SHIBA_KERNEL_DIR}/"}"
+    [[ -f "${kernel_dist}/${relative}" ]] && continue
+    case "${relative}" in
+        *.img|*.ko|*.dtb|*.dtbo|*.apk|*.so|*.so.*|*.bin|*.zip|*.gz|*.lz4|*.elf|*.map|*.o|*.a|Image|*/Image|Image.gz|*/Image.gz|Image.lz4|*/Image.lz4|vmlinux|*/vmlinux)
+            die "unexpected binary outside the verified Kleaf dist: ${relative}"
+            ;;
+    esac
+done < <(find "${SHIBA_KERNEL_DIR}" -type f -print0)
 "${REPO_ROOT}/scripts/verify-kernel-artifacts.sh"
 cp -a "${kernel_dist}/." "${SHIBA_KERNEL_DIR}/"
 while IFS= read -r -d '' artifact; do
