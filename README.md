@@ -17,6 +17,7 @@ The first full build attempt in the authoring sandbox was blocked before source 
 - `patches/kernel/` integrates those fragments, the symbol list and the module declaration into Google’s Kleaf build.
 - `patches/halium/` adds the experimental `lineage_halium_shiba` product to the pinned LineageOS device tree.
 - `scripts/prepare-shiba-kernel.sh` verifies and stages those artifacts in the ignored Halium worktree without committing binaries.
+- `scripts/kernel_inventory.py` provides read-only Kleaf KMI/provider, module-archive and two-phase Shiba DTBO inventory reports; its fixtures do not establish runtime compatibility.
 - `scripts/validate-adaptation-tools.sh` checks the pinned official UBports adaptation-tools source without generating device or rootfs packaging files.
 - `scripts/prepare-ubports-kernel.sh` plans or executes a narrowly scoped, footerless vendor-v4 repack with one added ramdisk fragment; mocked tests and a real-tool synthetic-image test pass.
 - `scripts/` provides environment checks, source synchronization, patching and build entry points.

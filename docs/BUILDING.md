@@ -77,6 +77,71 @@ Before the device lunch, the build calls `scripts/prepare-shiba-kernel.sh`. The 
 
 The selected artifact line is **Kleaf-only**. The staging operation must not be supplemented with stock BP4A boot, DTBO/DTB, ramdisk-module or DLKM files. Before copying, `prepare-shiba-kernel.sh` rejects recognized image, module and kernel binary artifacts outside the verified Kleaf dist; unrelated text metadata remains preserved and still requires separate review. The five-artifact Kleaf dist does not contain `init_boot.img`, `vendor_boot.img` or the VBMeta images; those are separate, still-unselected inputs and must not be inherited implicitly from stock. This is an architecture decision, not a claim that the current staging produces a complete or bootable Pixel 8 image.
 
+## Read-only Kleaf inventory
+
+`scripts/kernel_inventory.py` is an analysis tool, not a build or staging step. It reads the verified Kleaf dist and Bazel outputs, writes reports only to the selected ignored `workdir/` directory, and does not invoke Kleaf, compile sources, flash a device or modify an input image. The KMI report compares every ELF `__versions` record with the base, mixed, dist and per-module `Module.symvers` maps. It preserves missing providers, CRC mismatches, conflicting CRCs and duplicate providers as separate statuses. It also checks vermagic, dependencies, load lists and module hashes against the available ramdisk/DLKM sources.
+
+On the external PC, after checking out this PR branch, run the following from the repository root. The full image mode requires `lz4`, `debugfs` and, only for sparse images, `simg2img`; do not install or substitute unverified tools silently.
+
+```bash
+ROOT=/home/michael/src/ubuntu-touch-pixel-8
+cd "$ROOT"
+D="$ROOT/workdir/kernel/out/shusky/dist"
+BAZEL="$ROOT/workdir/kernel/out/bazel/output_user_root/8558d3466cfafb5019cf5d9b0b47af35/execroot/__main__/bazel-out/k8-fastbuild/bin"
+TOOLS="$ROOT/workdir/kernel/prebuilts/kernel-build-tools/linux-x86/bin"
+BOOT_TOOLS="$ROOT/workdir/android_system_tools_mkbootimg"
+OUT="$ROOT/workdir/ubports-android16/kleaf-inventory"
+LZ4="$(command -v lz4)" || { printf 'lz4 is required for fresh ramdisk extraction\n' >&2; exit 1; }
+command -v debugfs >/dev/null || { printf 'debugfs is required for DLKM extraction\n' >&2; exit 1; }
+
+python3 scripts/kernel_inventory.py kmi \
+  --dist "$D" \
+  --bazel-bin "$BAZEL" \
+  --boot-tools "$BOOT_TOOLS" \
+  --lz4 "$LZ4" \
+  --ramdisk-cpio "$ROOT/workdir/ubports-android16/ramdisk-compare/kleaf-ramdisk.cpio" \
+  --output "$OUT/kmi"
+```
+
+The fresh ramdisk and DLKM extraction uses temporary directories and read-only tools. Before/after SHA-256 values for the watched input images are recorded as `input_hash_changes`. The separately supplied `kleaf-ramdisk.cpio` and the staging tar archives are also compared, but their reports are labelled as derived/staging sources rather than confused with fresh image extraction. Review at least:
+
+```bash
+sed -n '1,240p' "$OUT/kmi/kmi-summary.json"
+sed -n '1,120p' "$OUT/kmi/kmi-issues.jsonl"
+sed -n '1,200p' "$OUT/kmi/kmi-archives.json"
+```
+
+`kmi-records.jsonl` contains every versioned symbol reference and its provider status; `kmi-issues.jsonl` contains the combined deviations and namespace problems; `kmi-map-conflicts.json` contains base/mixed/dist map conflicts. The combined `ok` status only means a match in at least one inspected map. `base_kernel_map_status` and `mixed_kernel_map_status` are recorded separately because the authoritative map role must be established from the Kleaf outputs, not guessed. A zero exit status means that the inventory completed, not that all statuses are `ok`. No real PC inventory result is recorded in this repository until those reports have been inspected.
+
+For the Shiba MP DTBO, first run the preflight without applying an overlay:
+
+```bash
+python3 scripts/kernel_inventory.py dtbo \
+  --dist "$D" \
+  --tools "$TOOLS" \
+  --output "$OUT/dtbo"
+python3 - "$OUT/dtbo/dtbo-merge.json" <<'PY'
+import json
+import sys
+report = json.load(open(sys.argv[1]))
+print(report['ufdt_help'])
+for piece in report['base_pieces']:
+    print(piece['index'], piece['offset'], piece['size'], piece['named_matches'])
+PY
+```
+
+This verifies FDT magic/`totalsize` boundaries and matches the pieces against the named dist DTBs. Inspect the printed `ufdt_apply_overlay` help and confirm the base/overlay/output argument order. Only after that review, rerun the same command with `--apply-overlays` added before `--output`:
+
+```bash
+python3 scripts/kernel_inventory.py dtbo \
+  --dist "$D" \
+  --tools "$TOOLS" \
+  --apply-overlays \
+  --output "$OUT/dtbo"
+```
+
+The resulting `dtbo-merge.json` and `merged-*.dts` files provide static compatible/property inventories for every tested base. They do not select the bootloader's base DTB, verify the 19-entry `dtbo.img` container/selection metadata, prove a correct merged runtime tree, or demonstrate driver probing. The default overlay is `zuma-shiba-mp.dtbo`; use `--overlay` only for a separately reviewed overlay.
+
 ## Ubuntu Touch adaptation prerequisites
 
 The maintained [UBports porting guide](https://docs.ubports.com/en/latest/porting/build_and_boot/index.html) now describes a standalone kernel method rather than the older full-system and Halium-boot methods. The official adaptation tools produce boot-related partition images and a device tarball containing `partitions/` and `system/`; Ubuntu Touch rootfs recipes build the root filesystem separately. The generic Halium `system.img` must not be substituted for that rootfs or device tarball.
