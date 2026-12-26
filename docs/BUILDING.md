@@ -142,6 +142,18 @@ python3 scripts/kernel_inventory.py dtbo \
 
 The resulting `dtbo-merge.json` and `merged-*.dts` files provide static compatible/property inventories for every tested base. The report splits dtc’s literal `\0` string-list separators and compares base, overlay, input-union and merged compatible sets in both directions. Differences can be intentional property replacements and require target-source review; they are not automatically data loss. Libufdt applies overlay fragments rather than arbitrary overlay-root properties, so `board_id` and `board_rev` can remain selection metadata outside the merged root. At `4d8a2f9`, the external PC rerun reported for each of four bases 160 base values, 48 overlay values, a 208-value input union and 206 merged values. The only absent input values were `google,zuma` and `samsung,s6e3hc3`, with no merged-only values. The root fragment replaces the former root compatible; binary fixups map overlay fragments 84 and 86 to the same `drmdsim0` target, where the later `google,bigsurf` property replaces `samsung,s6e3hc3`. Each merged decompilation returned success but emitted 931 warning lines, so warnings still require review. These results do not select the bootloader's base DTB, verify the 19-entry `dtbo.img` container/selection metadata, prove a correct merged runtime tree, or demonstrate driver probing. The default overlay is `zuma-shiba-mp.dtbo`; use `--overlay` only for a separately reviewed overlay.
 
+### Compact DTBO warning triage
+
+Run the read-only warning delta report from the repository root after the apply-stage inventory:
+
+```bash
+python3 scripts/dtbo_warning_triage.py --report "$OUT/dtbo/dtbo-merge.json"
+```
+
+The default selects base 0, reads `merged-00.dts` beside the report and writes `warning-triage-00.txt` in that same ignored inventory directory. Use `--base`, `--dts` and `--output` to select another result or destination. The terminal prints per-base added/removed counts, category totals, the non-address warnings, only duplicate-address pairs involving `reg`/`ranges`, and interrupt provider/consumer properties. The full report retains every added and removed message, every duplicate-pair classification with parent and compatible values, and the relevant merged node blocks. It also verifies that the input report and DTS hashes do not change.
+
+The measured Shiba MP delta is 741 pre-existing base warnings plus 190 overlay-added warnings per base, with zero removed warnings. dtc’s `unique_unit_address` check compares sibling `@unit` suffixes without checking `reg`, so a duplicate suffix is not by itself a hardware address conflict. Likewise, address/bus shape warnings require node and driver review before changing vendor DTS. This helper classifies evidence; it does not suppress warnings, edit source or binary artifacts, select a bootloader base, or prove runtime probing.
+
 ## Ubuntu Touch adaptation prerequisites
 
 The maintained [UBports porting guide](https://docs.ubports.com/en/latest/porting/build_and_boot/index.html) now describes a standalone kernel method rather than the older full-system and Halium-boot methods. The official adaptation tools produce boot-related partition images and a device tarball containing `partitions/` and `system/`; Ubuntu Touch rootfs recipes build the root filesystem separately. The generic Halium `system.img` must not be substituted for that rootfs or device tarball.
