@@ -1,0 +1,121 @@
+version = 1
+
+[[annotations]]
+path = ".gitattributes"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ".gitignore"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "README.md"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "NOTICE"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "REUSE.toml"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "versions.env"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "manifests/**"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "scripts/**"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "tests/*.sh"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "tests/fixtures/SOURCE.md"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "tests/fixtures/shusky-BUILD.bazel"
+SPDX-FileCopyrightText = "Google LLC and AOSP contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "tests/fixtures/zuma-constants.bzl"
+SPDX-FileCopyrightText = "Google LLC and AOSP contributors"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
+path = "docs/**"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "kernel/halium.config"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "kernel/halium-modules.config"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "kernel/halium.symbols"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "patches/kernel/0001-shusky-add-halium-defconfig.patch"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "patches/kernel/0002-zuma-add-hci-vhci-module.patch"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
+path = "patches/kernel/0003-shusky-export-halium-defconfig.patch"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "patches/kernel/0004-shusky-add-halium-module-defconfig.patch"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "patches/kernel/0005-shusky-add-halium-symbol-list.patch"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "patches/halium/**"
+SPDX-FileCopyrightText = "2019 The Android Open-Source Project, 2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "tests/fixtures/shusky-AndroidProducts.mk"
+SPDX-FileCopyrightText = "2019 The Android Open-Source Project"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "tests/fixtures/ubports_bootimg_mock.py"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "Apache-2.0"
