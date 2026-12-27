@@ -1161,7 +1161,7 @@ def run_dtbo_container(args):
         raise ValueError('dtb.img hash differs from the merge report')
     position = 0
     checked_bases = []
-    selection_candidates = []
+    base_id_rev_matches = []
     for index, piece in enumerate(base_pieces):
         if piece['index'] != index or piece['offset'] != position:
             raise ValueError(f'base piece {index} has inconsistent index or offset')
@@ -1184,7 +1184,7 @@ def run_dtbo_container(args):
             and overlay_entry['id'] == root['board_id']
             and overlay_entry['rev'] == root['board_rev']
         ):
-            selection_candidates.append(index)
+            base_id_rev_matches.append(index)
         checked_bases.append({
             'index': index,
             'offset': position,
@@ -1197,12 +1197,28 @@ def run_dtbo_container(args):
         position += len(piece_data)
     if position != len(dtb_data):
         raise ValueError('base pieces do not cover dtb.img exactly')
-    if args.require_selection_candidate and not selection_candidates:
-        raise ValueError('no base selection candidate matches the overlay entry id/rev')
 
     def optional_match(entry_value, root_value):
         return None if root_value is None else entry_value == root_value
 
+    overlay_root_selection_match = {
+        'id_matches_root_board_id': optional_match(overlay_entry['id'], overlay_entry['root']['board_id']),
+        'rev_matches_root_board_rev': optional_match(overlay_entry['rev'], overlay_entry['root']['board_rev']),
+    }
+    if args.require_overlay_selection_match and any(
+        value is not True for value in overlay_root_selection_match.values()
+    ):
+        raise ValueError('overlay entry id/rev do not match root board_id/board_rev')
+    base_selection_metadata_complete = all(
+        base['root']['board_id'] is not None and base['root']['board_rev'] is not None
+        for base in checked_bases
+    )
+    if not base_selection_metadata_complete:
+        base_selection_status = 'unproven_base_roots_lack_selection_metadata'
+    elif base_id_rev_matches:
+        base_selection_status = 'static_id_rev_matches_only'
+    else:
+        base_selection_status = 'no_static_id_rev_match'
     input_hash_changes = hash_changes(input_hashes_before)
     if input_hash_changes:
         raise ValueError(f'input hashes changed: {input_hash_changes}')
@@ -1214,19 +1230,23 @@ def run_dtbo_container(args):
         'overlay_sha256': overlay_sha256,
         'overlay_match_indices': [overlay_entry['index']],
         'overlay_byte_match': overlay_byte_match,
-        'overlay_root_selection_match': {
-            'id_matches_root_board_id': optional_match(overlay_entry['id'], overlay_entry['root']['board_id']),
-            'rev_matches_root_board_rev': optional_match(overlay_entry['rev'], overlay_entry['root']['board_rev']),
-        },
+        'overlay_root_selection_match': overlay_root_selection_match,
         'dtb_image': str(dtb_image),
         'dtb_image_sha256': sha256_bytes(dtb_data),
         'base_image_byte_match': True,
         'base_pieces': checked_bases,
-        'selection_candidate_base_indices': selection_candidates,
+        'base_selection_metadata_complete': base_selection_metadata_complete,
+        'base_id_rev_match_indices': base_id_rev_matches,
+        'base_selection_status': base_selection_status,
         'input_hash_changes': input_hash_changes,
         'limitations': [
             'Static container and FDT validation does not prove the bootloader selection algorithm or runtime choice.',
-            'Root id/rev matches are selection candidates only; multiple matching bases remain ambiguous.',
+            'Overlay entry id/rev consistency with its own root does not prove bootloader policy.',
+            (
+                'The merge-report bases lack root board_id/board_rev; they are overlay-analysis inputs, not a verified bootloader selection set.'
+                if not base_selection_metadata_complete else
+                'Base id/rev matches are static candidates only; multiple matching bases remain ambiguous.'
+            ),
             'Overlay application and compatible presence do not prove compilation, module loading, probing, or hardware support.',
         ],
     }
@@ -1251,11 +1271,21 @@ def run_dtbo_container(args):
             f'rev={entry["rev"]:#x} custom=[{custom}] board_id={board_id} '
             f'board_rev={board_rev} compatible={compatible}'
         )
+    print(f'overlay_sha256={overlay_sha256}')
     print(f'overlay_match_indices={result["overlay_match_indices"]}')
     print(f'overlay_byte_match={overlay_byte_match}')
     print(f'overlay_root_selection_match={result["overlay_root_selection_match"]}')
     print(f'base_image_byte_match=True base_pieces={len(checked_bases)}')
-    print(f'selection_candidate_base_indices={selection_candidates}')
+    for base in checked_bases:
+        root = base['root']
+        print(
+            f'base-{base["index"]:02d}: named={base["named_matches"]} '
+            f'board_id={root["board_id"]} board_rev={root["board_rev"]} '
+            f'compatible={root["compatible"]}'
+        )
+    print(f'base_selection_metadata_complete={base_selection_metadata_complete}')
+    print(f'base_id_rev_match_indices={base_id_rev_matches}')
+    print(f'base_selection_status={base_selection_status}')
     print(f'input_hash_changes={input_hash_changes}')
     print(f'output={output}')
 
@@ -1490,7 +1520,7 @@ def main():
     container.add_argument('--image', type=Path, required=True)
     container.add_argument('--merge-report', type=Path, required=True)
     container.add_argument('--expect-entries', type=int)
-    container.add_argument('--require-selection-candidate', action='store_true')
+    container.add_argument('--require-overlay-selection-match', action='store_true')
     container.add_argument('--output', type=Path, required=True)
     container.set_defaults(handler=run_dtbo_container)
     args = parser.parse_args()

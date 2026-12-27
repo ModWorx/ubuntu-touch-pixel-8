@@ -346,7 +346,7 @@ assert all(not item['compatible_comparison']['merged_values_absent_from_inputs']
 assert all('iommu-max-align-shift' in item['dts_inventory']['property_hits'] for item in report['results']), report['results']
 assert 'Usage:' in report['ufdt_help'], report['ufdt_help']
 
-def make_root_fdt(path, board_id, board_rev, compatible):
+def make_root_fdt(path, board_id, board_rev, compatible, include_selection=True):
     names = ['compatible', 'board_id', 'board_rev']
     strings = b''
     name_offsets = {}
@@ -367,11 +367,15 @@ def make_root_fdt(path, board_id, board_rev, compatible):
         )
 
     compatible_data = b'\0'.join(value.encode() for value in compatible) + b'\0'
+    root_properties = [prop('compatible', compatible_data)]
+    if include_selection:
+        root_properties.extend([
+            prop('board_id', struct.pack('>I', board_id)),
+            prop('board_rev', struct.pack('>I', board_rev)),
+        ])
     structure = b''.join([
         begin_node(''),
-        prop('compatible', compatible_data),
-        prop('board_id', struct.pack('>I', board_id)),
-        prop('board_rev', struct.pack('>I', board_rev)),
+        *root_properties,
         begin_node('child'),
         prop('board_id', struct.pack('>I', 0xdeadbeef)),
         struct.pack('>I', 2),
@@ -449,7 +453,7 @@ container_command = [
     sys.executable, str(script), 'dtbo-container',
     '--image', str(container_dist / 'dtbo.img'),
     '--merge-report', str(container_merge),
-    '--expect-entries', '2', '--require-selection-candidate',
+    '--expect-entries', '2', '--require-overlay-selection-match',
     '--output', str(container_output),
 ]
 before_hashes = {
@@ -471,7 +475,9 @@ assert container_report['overlay_root_selection_match'] == {
     'rev_matches_root_board_rev': True,
 }, container_report
 assert container_report['base_image_byte_match'] is True, container_report
-assert container_report['selection_candidate_base_indices'] == [0], container_report
+assert container_report['base_selection_metadata_complete'] is True, container_report
+assert container_report['base_id_rev_match_indices'] == [0], container_report
+assert container_report['base_selection_status'] == 'static_id_rev_matches_only', container_report
 assert container_report['input_hash_changes'] == [], container_report
 assert container_report['entries'][1]['custom'] == [0xabc, 2, 3, 4], container_report
 assert container_report['entries'][1]['root']['board_id'] == 0x100, container_report
@@ -479,6 +485,52 @@ assert container_report['entries'][1]['root']['compatible'] == ['google,overlay'
 assert container_report['base_pieces'][0]['named_matches'] == ['base-a.dtb'], container_report
 for path, expected in before_hashes.items():
     assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
+
+analysis_a = make_root_fdt(
+    container_dist / 'analysis-a.dtb', 0, 0, ['google,zuma'], include_selection=False,
+)
+analysis_b = make_root_fdt(
+    container_dist / 'analysis-b.dtb', 0, 0, ['google,zuma'], include_selection=False,
+)
+(container_dist / 'analysis-dtb.img').write_bytes(analysis_a + analysis_b)
+analysis_merge = root / 'analysis-merge.json'
+analysis_merge.write_text(json.dumps({
+    'overlay': str(container_dist / 'overlay.dtbo'),
+    'overlay_sha256': hashlib.sha256(overlay_data).hexdigest(),
+    'dtb_image': str(container_dist / 'analysis-dtb.img'),
+    'dtb_image_sha256': hashlib.sha256(analysis_a + analysis_b).hexdigest(),
+    'base_pieces': [
+        {
+            'index': 0, 'offset': 0, 'size': len(analysis_a),
+            'sha256': hashlib.sha256(analysis_a).hexdigest(),
+            'path': str(container_dist / 'analysis-a.dtb'),
+            'named_matches': ['analysis-a.dtb'],
+        },
+        {
+            'index': 1, 'offset': len(analysis_a), 'size': len(analysis_b),
+            'sha256': hashlib.sha256(analysis_b).hexdigest(),
+            'path': str(container_dist / 'analysis-b.dtb'),
+            'named_matches': ['analysis-b.dtb'],
+        },
+    ],
+}))
+analysis_output = root / 'analysis-output/report.json'
+result = subprocess.run([
+    sys.executable, str(script), 'dtbo-container',
+    '--image', str(container_dist / 'dtbo.img'),
+    '--merge-report', str(analysis_merge),
+    '--require-overlay-selection-match', '--output', str(analysis_output),
+], capture_output=True, text=True)
+assert result.returncode == 0, (result.stdout, result.stderr)
+analysis_report = json.loads(analysis_output.read_text())
+assert analysis_report['overlay_root_selection_match'] == {
+    'id_matches_root_board_id': True,
+    'rev_matches_root_board_rev': True,
+}, analysis_report
+assert analysis_report['base_selection_metadata_complete'] is False, analysis_report
+assert analysis_report['base_id_rev_match_indices'] == [], analysis_report
+assert analysis_report['base_selection_status'] == 'unproven_base_roots_lack_selection_metadata', analysis_report
+assert analysis_report['base_pieces'][0]['root']['board_id'] is None, analysis_report
 
 
 def expect_container_failure(image, merge, output, needle, extra=()):
@@ -538,13 +590,14 @@ expect_container_failure(
     container_dist / 'dtbo.img', unmatched_merge,
     root / 'unmatched-overlay-output.json', 'expected exactly one container payload',
 )
-no_candidate_data = bytearray(container_data)
-struct.pack_into('>II', no_candidate_data, 32 + 32 + 8, 0x999, 0x999)
-(container_dist / 'no-candidate.img').write_bytes(no_candidate_data)
+bad_overlay_selection = bytearray(container_data)
+struct.pack_into('>II', bad_overlay_selection, 32 + 32 + 8, 0x999, 0x999)
+(container_dist / 'bad-overlay-selection.img').write_bytes(bad_overlay_selection)
 expect_container_failure(
-    container_dist / 'no-candidate.img', container_merge,
-    root / 'no-candidate-output.json', 'no base selection candidate',
-    ('--require-selection-candidate',),
+    container_dist / 'bad-overlay-selection.img', container_merge,
+    root / 'bad-overlay-selection-output.json',
+    'overlay entry id/rev do not match root board_id/board_rev',
+    ('--require-overlay-selection-match',),
 )
 expect_container_failure(
     container_dist / 'dtbo.img', container_merge,
