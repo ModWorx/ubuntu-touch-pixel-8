@@ -1,0 +1,28 @@
+diff --git a/private/devices/google/shusky/dts/zuma-shusky-battery.dtsi b/private/devices/google/shusky/dts/zuma-shusky-battery.dtsi
+index 0bed8bf..fb365b3 100644
+--- a/private/devices/google/shusky/dts/zuma-shusky-battery.dtsi
++++ b/private/devices/google/shusky/dts/zuma-shusky-battery.dtsi
+@@ -149,8 +149,8 @@
+ 			interrupt-parent = <&gpa8>;
+ 			interrupt-controller;
+ 			#interrupt-cells = <2>;
+-			interrupts = <5 IRQ_TYPE_NONE>,
+-				     <6 IRQ_TYPE_NONE>;
++			interrupts = <5 IRQ_TYPE_NONE 0>,
++				     <6 IRQ_TYPE_NONE 0>;
+ 		};
+ 	};
+ 
+diff --git a/private/devices/google/zuma/dts/zuma-board-udfps.dtsi b/private/devices/google/zuma/dts/zuma-board-udfps.dtsi
+index 5829c6e..8167a42 100644
+--- a/private/devices/google/zuma/dts/zuma-board-udfps.dtsi
++++ b/private/devices/google/zuma/dts/zuma-board-udfps.dtsi
+@@ -31,7 +31,7 @@
+ 		compatible = "goodix,fingerprint";
+ 		pinctrl-0 = <&fp_irq &fp_rst>;
+ 		interrupt-parent = <&gpa7>;
+-		interrupts = <3 0>;
++		interrupts = <3 0 0>;
+ 		spi-max-frequency = <1000000>;
+ 		pinctrl-names = "default";
+ 		fp-gpio-irq = <&gpa7 3 GPIO_ACTIVE_HIGH>;

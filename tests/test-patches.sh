@@ -7,16 +7,20 @@ trap 'rm -rf "${TEST_ROOT}"' EXIT
 
 make_tree() {
     local root="$1"
-    mkdir -p "${root}/kernel/private/devices/google/shusky/dts" "${root}/kernel/private/devices/google/zuma"
+    mkdir -p "${root}/kernel/private/devices/google/shusky/dts" "${root}/kernel/private/devices/google/zuma/dts"
     cp "${REPO_ROOT}/tests/fixtures/shusky-BUILD.bazel" "${root}/kernel/private/devices/google/shusky/BUILD.bazel"
     cp "${REPO_ROOT}/tests/fixtures/zuma-constants.bzl" "${root}/kernel/private/devices/google/zuma/constants.bzl"
     cp "${REPO_ROOT}/tests/fixtures/zuma-shiba-camera.dtsi" "${root}/kernel/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi"
+    cp "${REPO_ROOT}/tests/fixtures/zuma-shusky-battery.dtsi" "${root}/kernel/private/devices/google/shusky/dts/zuma-shusky-battery.dtsi"
+    cp "${REPO_ROOT}/tests/fixtures/zuma-board-udfps.dtsi" "${root}/kernel/private/devices/google/zuma/dts/zuma-board-udfps.dtsi"
 }
 
 check_final_tree() {
     local root="$1"
     local build_file="${root}/kernel/private/devices/google/shusky/BUILD.bazel"
     local camera_dtsi="${root}/kernel/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi"
+    local battery_dtsi="${root}/kernel/private/devices/google/shusky/dts/zuma-shusky-battery.dtsi"
+    local udfps_dtsi="${root}/kernel/private/devices/google/zuma/dts/zuma-board-udfps.dtsi"
     grep -q 'name = "halium_defconfig"' "${build_file}"
     grep -q 'name = "halium_symbols"' "${build_file}"
     grep -q 'visibility = \["//visibility:public"\]' "${build_file}"
@@ -32,6 +36,12 @@ check_final_tree() {
     grep -q '"drivers/bluetooth/hci_vhci.ko"' "${root}/kernel/private/devices/google/zuma/constants.bzl"
     [[ "$(grep -Fc 'Shares hsi2c_1 address 0x24 with ois-djinn; keep node-name distinct.' "${camera_dtsi}" || true)" == 1 ]]
     [[ "$(grep -Fc 'Shares hsi2c_1 address 0x24 with eeprom-djinn; keep node-name distinct.' "${camera_dtsi}" || true)" == 1 ]]
+    [[ "$(grep -Fc 'interrupts = <5 IRQ_TYPE_NONE 0>,' "${battery_dtsi}" || true)" == 1 ]]
+    [[ "$(grep -Fc '<6 IRQ_TYPE_NONE 0>;' "${battery_dtsi}" || true)" == 1 ]]
+    [[ "$(grep -Fc 'interrupts = <3 0 0>;' "${udfps_dtsi}" || true)" == 1 ]]
+    [[ "$(grep -Fc '#interrupt-cells = <2>;' "${battery_dtsi}" || true)" == 1 ]]
+    [[ "$(grep -Fc 'fp-gpio-irq = <&gpa7 3 GPIO_ACTIVE_HIGH>;' "${udfps_dtsi}" || true)" == 1 ]]
+    ! grep -Fq 'interrupts = <3 0>;' "${udfps_dtsi}"
 }
 
 make_tree "${TEST_ROOT}/fresh"
@@ -39,9 +49,13 @@ BUILD_ROOT="${TEST_ROOT}/fresh" "${REPO_ROOT}/scripts/apply-kernel-patches.sh" >
 check_final_tree "${TEST_ROOT}/fresh"
 cp "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/BUILD.bazel" "${TEST_ROOT}/BUILD.bazel.before-rerun"
 cp "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi" "${TEST_ROOT}/zuma-shiba-camera.dtsi.before-rerun"
+cp "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/dts/zuma-shusky-battery.dtsi" "${TEST_ROOT}/zuma-shusky-battery.dtsi.before-rerun"
+cp "${TEST_ROOT}/fresh/kernel/private/devices/google/zuma/dts/zuma-board-udfps.dtsi" "${TEST_ROOT}/zuma-board-udfps.dtsi.before-rerun"
 BUILD_ROOT="${TEST_ROOT}/fresh" "${REPO_ROOT}/scripts/apply-kernel-patches.sh" >/dev/null
 cmp "${TEST_ROOT}/BUILD.bazel.before-rerun" "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/BUILD.bazel"
 cmp "${TEST_ROOT}/zuma-shiba-camera.dtsi.before-rerun" "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi"
+cmp "${TEST_ROOT}/zuma-shusky-battery.dtsi.before-rerun" "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/dts/zuma-shusky-battery.dtsi"
+cmp "${TEST_ROOT}/zuma-board-udfps.dtsi.before-rerun" "${TEST_ROOT}/fresh/kernel/private/devices/google/zuma/dts/zuma-board-udfps.dtsi"
 check_final_tree "${TEST_ROOT}/fresh"
 
 make_tree "${TEST_ROOT}/upgrade"
