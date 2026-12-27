@@ -1036,8 +1036,6 @@ def dtbo_container_info(data):
         custom = list(entry_fields[4:])
         if dt_size < FDT_HEADER.size or dt_offset < table_end or dt_offset + dt_size > total_size:
             raise ValueError(f'entry {index} has invalid payload bounds')
-        if dt_offset % 4:
-            raise ValueError(f'entry {index} payload is not 4-byte aligned')
         payload = data[dt_offset:dt_offset + dt_size]
         try:
             root = fdt_root_info(payload)
@@ -1047,6 +1045,7 @@ def dtbo_container_info(data):
             'index': index,
             'offset': dt_offset,
             'size': dt_size,
+            'offset_4byte_aligned': dt_offset % 4 == 0,
             'sha256': sha256_bytes(payload),
             'id': entry_id,
             'rev': revision,
@@ -1247,8 +1246,9 @@ def run_dtbo_container(args):
         board_rev = '-' if root['board_rev'] is None else f'{root["board_rev"]:#x}'
         custom = ','.join(f'{value:#x}' for value in entry['custom'])
         print(
-            f'entry-{entry["index"]:02d}: id={entry["id"]:#x} rev={entry["rev"]:#x} '
-            f'custom=[{custom}] size={entry["size"]} board_id={board_id} '
+            f'entry-{entry["index"]:02d}: offset={entry["offset"]} size={entry["size"]} '
+            f'aligned4={entry["offset_4byte_aligned"]} id={entry["id"]:#x} '
+            f'rev={entry["rev"]:#x} custom=[{custom}] board_id={board_id} '
             f'board_rev={board_rev} compatible={compatible}'
         )
     print(f'overlay_match_indices={result["overlay_match_indices"]}')

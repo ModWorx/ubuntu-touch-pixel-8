@@ -380,13 +380,12 @@ def make_root_fdt(path, board_id, board_rev, compatible):
     ])
     struct_offset = FDT_HEADER.size + 16
     strings_offset = struct_offset + len(structure)
-    total_size = (strings_offset + len(strings) + 3) & ~3
+    total_size = strings_offset + len(strings)
     header = FDT_HEADER.pack(
         0xd00dfeed, total_size, struct_offset, strings_offset,
         FDT_HEADER.size, 17, 16, 0, len(strings), len(structure),
     )
     data = header + bytes(16) + structure + strings
-    data += bytes(total_size - len(data))
     assert len(data) == total_size
     path.write_bytes(data)
     return data
@@ -463,6 +462,8 @@ container_report = json.loads(container_output.read_text())
 assert container_report['header']['dt_entry_count'] == 2, container_report
 assert container_report['layout_contiguous'] is True, container_report
 assert container_report['gaps'] == [], container_report
+assert container_report['entries'][1]['offset'] % 4 != 0, container_report
+assert container_report['entries'][1]['offset_4byte_aligned'] is False, container_report
 assert container_report['overlay_match_indices'] == [1], container_report
 assert container_report['overlay_byte_match'] is True, container_report
 assert container_report['overlay_root_selection_match'] == {
