@@ -123,6 +123,9 @@ merged = inputs - {'google,zuma', 'samsung,s6e3hc3'}
     '\n'.join(f'const char *text_{index} = "google,builtin";' for index in range(12)) + '\n'
 )
 (source / 'drivers/misc/builtin.c').write_text(
+    '/* unmatched " in block comment */\n'
+    '// unmatched " in line comment\n'
+    "const char quote = '\"';\n"
     'static const struct of_device_id matches[] = {\n'
     '    { .compatible = "google,builtin" },\n'
     '};\n'
@@ -174,6 +177,8 @@ assert records['google,builtin']['source_occurrence_count'] == 13
 assert [item['context_kind'] for item in records['google,builtin']['source_occurrences']].count('other_literal') == 2
 assert any(
     item['context_kind'] == 'of_match_table'
+    and item['path'] == 'drivers/misc/builtin.c'
+    and item['line'] == 5
     for item in records['google,builtin']['source_occurrences']
 )
 assert records['samsung,s6e3hc3']['status'] == 'source_candidate'

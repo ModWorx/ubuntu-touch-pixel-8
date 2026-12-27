@@ -19,7 +19,61 @@ EXCLUDED_DIRS = {
     '.git', 'out', 'prebuilts', 'build', 'tools', 'scripts', 'Documentation',
     'docs', 'samples', 'bazel-out', 'bazel-bin', 'bazel-testlogs',
 }
-STRING_LITERAL = re.compile(r'"([^"\\]*(?:\\.[^"\\]*)*)"', re.DOTALL)
+
+
+def c_string_literals(text):
+    state = 'code'
+    position = 0
+    start = 0
+    while position < len(text):
+        char = text[position]
+        following = text[position + 1] if position + 1 < len(text) else ''
+        if state == 'code':
+            if char == '/' and following == '/':
+                state = 'line_comment'
+                position += 2
+            elif char == '/' and following == '*':
+                state = 'block_comment'
+                position += 2
+            elif char == '"':
+                state = 'string'
+                start = position + 1
+                position += 1
+            elif char == "'":
+                state = 'character'
+                position += 1
+            else:
+                position += 1
+        elif state == 'line_comment':
+            if char == '\n':
+                state = 'code'
+            position += 1
+        elif state == 'block_comment':
+            if char == '*' and following == '/':
+                state = 'code'
+                position += 2
+            else:
+                position += 1
+        elif state == 'string':
+            if char == '\\':
+                position += 2
+            elif char == '"':
+                yield start, text[start:position]
+                state = 'code'
+                position += 1
+            elif char == '\n':
+                state = 'code'
+                position += 1
+            else:
+                position += 1
+        else:
+            if char == '\\':
+                position += 2
+            elif char == "'" or char == '\n':
+                state = 'code'
+                position += 1
+            else:
+                position += 1
 
 
 def canonical_module(value):
@@ -161,13 +215,13 @@ def source_candidates(values, source_root):
                 text = path.read_text(errors='replace')
             except OSError:
                 continue
-            for match in STRING_LITERAL.finditer(text):
-                for value in match.group(1).split(r'\0'):
+            lines = text.splitlines()
+            for start, literal in c_string_literals(text):
+                for value in literal.split(r'\0'):
                     if value not in remaining:
                         continue
                     counts[value] += 1
-                    line = text.count('\n', 0, match.start()) + 1
-                    lines = text.splitlines()
+                    line = text.count('\n', 0, start) + 1
                     context = '\n'.join(lines[max(0, line - 5):line + 4])
                     if any(token in context for token in ('of_device_id', 'of_match', 'MODULE_DEVICE_TABLE')):
                         kind = 'of_match_table'
