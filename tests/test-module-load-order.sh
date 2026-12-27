@@ -72,6 +72,7 @@ def make_case(name, alias_extra=''):
             'lib/modules/test/modules.alias',
             b'# comment\n'
             b'alias of:N*T*Cgoogle,s2mpu-v9 pkvm_s2mpu_v9\n'
+            b'alias platform:s2mpg14 Power key s2mpg14_key\n'
             + alias_extra.encode(),
         )
         + entry('TRAILER!!!', b'')
@@ -130,6 +131,13 @@ assert report['direct_target_softdeps'] == [
 assert report['consumer_softdeps'][0]['canonical_target'] == 'pkvm_s2mpu'
 assert report['consumer_softdeps'][0]['target_in_modules_dep'] is False
 assert report['consumer_softdeps'][0]['alias_matches'] == []
+assert report['skipped_alias_count'] == 1
+assert report['skipped_alias_samples'] == [
+    {
+        'line': 'alias platform:s2mpg14 Power key s2mpg14_key',
+        'reason': 'pinned parser expects three tokens, got 5',
+    },
+]
 
 namespace = runpy.run_path(str(script))
 alias_image, alias_inventory, _ = make_case(

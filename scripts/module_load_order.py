@@ -117,12 +117,19 @@ def parse_metadata(files):
                 })
 
     aliases = []
+    skipped_aliases = []
     for line in data_lines(metadata(files, 'modules.alias')):
         parts = line.split()
-        require(len(parts) == 3 and parts[0] == 'alias', f'invalid modules.alias line: {line}')
+        if len(parts) != 3 or parts[0] != 'alias':
+            reason = (
+                f'pinned parser expects three tokens, got {len(parts)}'
+                if parts[0] == 'alias' else 'pinned parser expects an alias record'
+            )
+            skipped_aliases.append({'line': line, 'reason': reason})
+            continue
         aliases.append({'pattern': parts[1], 'module': parts[2]})
 
-    return dependencies, load_lines, softdeps, aliases
+    return dependencies, load_lines, softdeps, aliases, skipped_aliases
 
 
 def reverse_triggers(dependencies, softdeps, target):
@@ -158,7 +165,7 @@ def analyze(image, inventory, target, consumer):
     )
 
     files = read_newc(derived.read_bytes())
-    dependencies, load_lines, softdeps, aliases = parse_metadata(files)
+    dependencies, load_lines, softdeps, aliases, skipped_aliases = parse_metadata(files)
     require(consumer in dependencies, f'consumer missing from modules.dep: {consumer}')
     require(target in dependencies, f'target missing from modules.dep: {target}')
     require(consumer in load_lines, f'consumer missing from modules.load: {consumer}')
@@ -212,6 +219,8 @@ def analyze(image, inventory, target, consumer):
             softdep_report(item) for item in softdeps if item['dependency'] == target
         ],
         'consumer_softdeps': consumer_softdeps,
+        'skipped_alias_count': len(skipped_aliases),
+        'skipped_alias_samples': skipped_aliases[:10],
         'early_reverse_consumers_before_consumer': [
             {'module': module, 'load_line': load_lines[module]}
             for module in sorted(consumers)
@@ -220,6 +229,7 @@ def analyze(image, inventory, target, consumer):
         'limitations': [
             'Reverse trigger closure identifies possible earlier loads, not successful insmod or driver probing.',
             'Static metadata does not validate runtime power management or hardware behavior.',
+            'Alias records rejected by the pinned three-token callback are reported as skipped; pinned ParseCfg ignores callback failure.',
         ],
     }
 
