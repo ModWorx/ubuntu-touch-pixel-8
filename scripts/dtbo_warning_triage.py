@@ -236,6 +236,13 @@ def warning_parent(path, nodes):
     return path.rsplit('/', 1)[0] or '/'
 
 
+def group_identity(path, nodes):
+    value = compatible(path, nodes)
+    if value == '-' and warning_parent(path, nodes) == '/':
+        return node_name(path)
+    return value
+
+
 def base_group_key(category, message, nodes):
     path = warning_path(message)
     if category == 'unique_unit_address':
@@ -244,15 +251,14 @@ def base_group_key(category, message, nodes):
             left, right = match.groups()
             return (
                 category, warning_parent(left, nodes), warning_parent(right, nodes),
-                node_name(left), node_name(right),
+                group_identity(left, nodes), group_identity(right, nodes),
                 address_kind(left, nodes), address_kind(right, nodes),
-                compatible(left, nodes), compatible(right, nodes),
             )
         return category, 'unparsed', short(message)
     if category == 'unit_address_vs_reg':
         direction = 'reg-without-unit' if 'node has a reg or ranges property' in message else 'unit-without-reg'
         return (
-            category, warning_parent(path, nodes), node_name(path), compatible(path, nodes),
+            category, warning_parent(path, nodes), group_identity(path, nodes),
             address_kind(path, nodes), direction,
         )
     return category, path, short(message)
