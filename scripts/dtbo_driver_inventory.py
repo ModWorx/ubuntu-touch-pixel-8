@@ -142,6 +142,8 @@ def source_candidates(values, source_root):
     remaining = set(values)
     occurrences = {value: [] for value in values}
     counts = Counter()
+    kind_counts = {value: Counter() for value in values}
+    kind_limits = {'of_match_table': 4, 'compatible_api': 4, 'other_literal': 2}
     if not remaining:
         return occurrences, counts
     for directory, dirnames, filenames in os.walk(source_root, followlinks=False):
@@ -164,8 +166,6 @@ def source_candidates(values, source_root):
                     if value not in remaining:
                         continue
                     counts[value] += 1
-                    if len(occurrences[value]) >= 10:
-                        continue
                     line = text.count('\n', 0, match.start()) + 1
                     lines = text.splitlines()
                     context = '\n'.join(lines[max(0, line - 5):line + 4])
@@ -175,6 +175,9 @@ def source_candidates(values, source_root):
                         kind = 'compatible_api'
                     else:
                         kind = 'other_literal'
+                    if kind_counts[value][kind] >= kind_limits[kind]:
+                        continue
+                    kind_counts[value][kind] += 1
                     occurrences[value].append({
                         'path': path.relative_to(source_root).as_posix(),
                         'line': line,

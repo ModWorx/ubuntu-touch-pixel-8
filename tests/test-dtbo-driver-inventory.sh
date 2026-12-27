@@ -119,6 +119,9 @@ merged = inputs - {'google,zuma', 'samsung,s6e3hc3'}
 }))
 
 (source / 'drivers/misc').mkdir(parents=True)
+(source / 'drivers/misc/aaa.c').write_text(
+    '\n'.join(f'const char *text_{index} = "google,builtin";' for index in range(12)) + '\n'
+)
 (source / 'drivers/misc/builtin.c').write_text(
     'static const struct of_device_id matches[] = {\n'
     '    { .compatible = "google,builtin" },\n'
@@ -167,6 +170,12 @@ assert records['google,system']['alias_matches'][0]['image'] == 'system_dlkm'
 assert records['google,vendor']['alias_matches'][0]['image'] == 'vendor_dlkm'
 assert records['google,bigsurf']['status'] == 'artifact_alias'
 assert records['google,builtin']['status'] == 'source_candidate'
+assert records['google,builtin']['source_occurrence_count'] == 13
+assert [item['context_kind'] for item in records['google,builtin']['source_occurrences']].count('other_literal') == 2
+assert any(
+    item['context_kind'] == 'of_match_table'
+    for item in records['google,builtin']['source_occurrences']
+)
 assert records['samsung,s6e3hc3']['status'] == 'source_candidate'
 assert records['samsung,s6e3hc3']['merged_presence'] == {'0': False}
 assert records['google,other']['status'] == 'review_literal'
