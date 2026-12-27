@@ -103,7 +103,7 @@ for module in ('foo_driver', 'bar_driver', 'system_driver', 'vendor_driver', 'bi
     path.write_bytes(b'')
 
 base_values = [
-    'google,zuma', 'google,foo', 'google,builtin',
+    'google,zuma', 'google,foo', 'google,builtin', 'google,reserved',
     'google,macro', 'google,other', 'samsung,s6e3hc3',
 ]
 overlay_values = ['google,bigsurf', 'google,bar', 'google,system', 'google,vendor']
@@ -127,8 +127,15 @@ merged = inputs - {'google,zuma', 'samsung,s6e3hc3'}
     '// unmatched " in line comment\n'
     "const char quote = '\"';\n"
     'static const struct of_device_id matches[] = {\n'
+    '    { },\n'
+    '    { },\n'
+    '    { },\n'
+    '    { },\n'
     '    { .compatible = "google,builtin" },\n'
     '};\n'
+)
+(source / 'drivers/misc/reserved.c').write_text(
+    'RESERVEDMEM_OF_DECLARE(google_reserved, "google,reserved", setup);\n'
 )
 (source / 'drivers/misc/panel.c').write_text(
     'static const struct of_device_id matches[] = {\n'
@@ -153,16 +160,16 @@ command = [
 result = subprocess.run(command, capture_output=True, text=True)
 assert result.returncode == 0, result.stderr
 report = json.loads(output.read_text())
-assert report['input_union_count'] == 10
-assert report['bases'][0]['input_count'] == 10
-assert report['bases'][0]['merged_count'] == 8
-assert report['bases'][0]['retained_count'] == 8
+assert report['input_union_count'] == 11
+assert report['bases'][0]['input_count'] == 11
+assert report['bases'][0]['merged_count'] == 9
+assert report['bases'][0]['retained_count'] == 9
 assert report['bases'][0]['input_not_merged'] == ['google,zuma', 'samsung,s6e3hc3']
 assert report['bases'][0]['merged_not_input'] == []
 assert report['status_counts'] == {
     'artifact_alias': 5,
     'review_literal': 1,
-    'source_candidate': 2,
+    'source_candidate': 3,
     'unresolved': 2,
 }, report['status_counts']
 records = {record['value']: record for record in report['records']}
@@ -178,9 +185,11 @@ assert [item['context_kind'] for item in records['google,builtin']['source_occur
 assert any(
     item['context_kind'] == 'of_match_table'
     and item['path'] == 'drivers/misc/builtin.c'
-    and item['line'] == 5
+    and item['line'] == 9
     for item in records['google,builtin']['source_occurrences']
 )
+assert records['google,reserved']['status'] == 'source_candidate'
+assert records['google,reserved']['source_occurrences'][0]['context_kind'] == 'reserved_memory'
 assert records['samsung,s6e3hc3']['status'] == 'source_candidate'
 assert records['samsung,s6e3hc3']['merged_presence'] == {'0': False}
 assert records['google,other']['status'] == 'review_literal'

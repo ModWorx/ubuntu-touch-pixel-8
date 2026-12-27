@@ -197,7 +197,12 @@ def source_candidates(values, source_root):
     occurrences = {value: [] for value in values}
     counts = Counter()
     kind_counts = {value: Counter() for value in values}
-    kind_limits = {'of_match_table': 4, 'compatible_api': 4, 'other_literal': 2}
+    kind_limits = {
+        'of_match_table': 4,
+        'reserved_memory': 4,
+        'compatible_api': 4,
+        'other_literal': 2,
+    }
     if not remaining:
         return occurrences, counts
     for directory, dirnames, filenames in os.walk(source_root, followlinks=False):
@@ -222,8 +227,10 @@ def source_candidates(values, source_root):
                         continue
                     counts[value] += 1
                     line = text.count('\n', 0, start) + 1
-                    context = '\n'.join(lines[max(0, line - 5):line + 4])
-                    if any(token in context for token in ('of_device_id', 'of_match', 'MODULE_DEVICE_TABLE')):
+                    context = '\n'.join(lines[max(0, line - 6):line + 5])
+                    if 'RESERVEDMEM_OF_DECLARE' in context:
+                        kind = 'reserved_memory'
+                    elif any(token in context for token in ('of_device_id', 'of_match', 'MODULE_DEVICE_TABLE')):
                         kind = 'of_match_table'
                     elif 'compatible' in context:
                         kind = 'compatible_api'
