@@ -103,6 +103,18 @@ python3 scripts/kernel_inventory.py kmi \
   --output "$OUT/kmi"
 ```
 
+For a static reverse-trigger review of possible module loads before a named consumer, run:
+
+```bash
+python3 scripts/module_load_order.py \
+  --image "$D/vendor_kernel_boot.img" \
+  --inventory "$OUT" \
+  --target pkvm_s2mpu_v9 \
+  --consumer gsa
+```
+
+This reads the generated `modules.dep`, `modules.load`, `modules.softdep` and `modules.alias` from the derived CPIO only after verifying both the current image hash against the fresh inventory and the derived CPIO hash against its sole fresh image fragment. It reports hard/soft reverse-trigger consumers, load-list lines and consumer-softdep alias matches as JSON. Comment lines and concatenated newc archives are handled. This is not proof of successful `insmod`, driver probing, runtime power management or hardware behavior.
+
 The fresh ramdisk and DLKM extraction uses temporary directories and read-only tools. Before/after SHA-256 values for the watched input images are recorded as `input_hash_changes`. The separately supplied `kleaf-ramdisk.cpio` and the staging tar archives are also compared, but their reports are labelled as derived/staging sources rather than confused with fresh image extraction. Review at least:
 
 ```bash
