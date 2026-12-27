@@ -6,6 +6,7 @@ TEST_ROOT="$(mktemp -d)"
 trap 'rm -rf "${TEST_ROOT}"' EXIT
 
 python3 - "${REPO_ROOT}" "${TEST_ROOT}" <<'PY'
+import hashlib
 import json
 import os
 import runpy
@@ -344,6 +345,210 @@ assert all(not item['compatible_comparison']['input_values_absent_from_merged'] 
 assert all(not item['compatible_comparison']['merged_values_absent_from_inputs'] for item in report['results']), report['results']
 assert all('iommu-max-align-shift' in item['dts_inventory']['property_hits'] for item in report['results']), report['results']
 assert 'Usage:' in report['ufdt_help'], report['ufdt_help']
+
+def make_root_fdt(path, board_id, board_rev, compatible):
+    names = ['compatible', 'board_id', 'board_rev']
+    strings = b''
+    name_offsets = {}
+    for name in names:
+        name_offsets[name] = len(strings)
+        strings += name.encode() + b'\0'
+
+    def aligned(value):
+        return value + bytes((-len(value)) % 4)
+
+    def begin_node(name):
+        return struct.pack('>I', 1) + aligned(name.encode() + b'\0')
+
+    def prop(name, value):
+        return (
+            struct.pack('>III', 3, len(value), name_offsets[name])
+            + aligned(value)
+        )
+
+    compatible_data = b'\0'.join(value.encode() for value in compatible) + b'\0'
+    structure = b''.join([
+        begin_node(''),
+        prop('compatible', compatible_data),
+        prop('board_id', struct.pack('>I', board_id)),
+        prop('board_rev', struct.pack('>I', board_rev)),
+        begin_node('child'),
+        prop('board_id', struct.pack('>I', 0xdeadbeef)),
+        struct.pack('>I', 2),
+        struct.pack('>I', 2),
+        struct.pack('>I', 9),
+    ])
+    struct_offset = FDT_HEADER.size + 16
+    strings_offset = struct_offset + len(structure)
+    total_size = (strings_offset + len(strings) + 3) & ~3
+    header = FDT_HEADER.pack(
+        0xd00dfeed, total_size, struct_offset, strings_offset,
+        FDT_HEADER.size, 17, 16, 0, len(strings), len(structure),
+    )
+    data = header + bytes(16) + structure + strings
+    data += bytes(total_size - len(data))
+    assert len(data) == total_size
+    path.write_bytes(data)
+    return data
+
+
+def make_container(path, entries):
+    table_end = 32 + 32 * len(entries)
+    offset = table_end
+    encoded_entries = []
+    payloads = []
+    for payload, entry_id, revision, custom in entries:
+        encoded_entries.append(struct.pack(
+            '>8I', len(payload), offset, entry_id, revision, *custom,
+        ))
+        payloads.append(payload)
+        offset += len(payload)
+    header = struct.pack(
+        '>8I', 0xd7b7ab1e, offset, 32, 32, len(entries), 32, 2048, 0,
+    )
+    data = header + b''.join(encoded_entries) + b''.join(payloads)
+    path.write_bytes(data)
+    return data
+
+
+container_dist = root / 'container-dist'
+container_dist.mkdir()
+base0 = make_root_fdt(container_dist / 'base-a.dtb', 0x100, 0x200, ['google,base-a'])
+base1 = make_root_fdt(container_dist / 'base-b.dtb', 0x100, 0x201, ['google,base-b'])
+(container_dist / 'dtb.img').write_bytes(base0 + base1)
+overlay_data = make_root_fdt(
+    container_dist / 'overlay.dtbo', 0x100, 0x200, ['google,overlay'],
+)
+other_data = make_root_fdt(container_dist / 'other.dtbo', 1, 1, ['google,other'])
+container_data = make_container(container_dist / 'dtbo.img', [
+    (other_data, 1, 1, [0, 0, 0, 0]),
+    (overlay_data, 0x100, 0x200, [0xabc, 2, 3, 4]),
+])
+container_merge = root / 'container-merge.json'
+container_merge.write_text(json.dumps({
+    'overlay': str(container_dist / 'overlay.dtbo'),
+    'overlay_sha256': hashlib.sha256(overlay_data).hexdigest(),
+    'dtb_image': str(container_dist / 'dtb.img'),
+    'dtb_image_sha256': hashlib.sha256(base0 + base1).hexdigest(),
+    'base_pieces': [
+        {
+            'index': 0, 'offset': 0, 'size': len(base0),
+            'sha256': hashlib.sha256(base0).hexdigest(),
+            'path': str(container_dist / 'base-a.dtb'),
+            'named_matches': ['base-a.dtb'],
+        },
+        {
+            'index': 1, 'offset': len(base0), 'size': len(base1),
+            'sha256': hashlib.sha256(base1).hexdigest(),
+            'path': str(container_dist / 'base-b.dtb'),
+            'named_matches': ['base-b.dtb'],
+        },
+    ],
+}))
+container_output = root / 'container-output/report.json'
+container_command = [
+    sys.executable, str(script), 'dtbo-container',
+    '--image', str(container_dist / 'dtbo.img'),
+    '--merge-report', str(container_merge),
+    '--expect-entries', '2', '--require-selection-candidate',
+    '--output', str(container_output),
+]
+before_hashes = {
+    path: hashlib.sha256(path.read_bytes()).hexdigest()
+    for path in (container_dist / 'dtbo.img', container_merge)
+}
+result = subprocess.run(container_command, capture_output=True, text=True)
+assert result.returncode == 0, (result.stdout, result.stderr)
+container_report = json.loads(container_output.read_text())
+assert container_report['header']['dt_entry_count'] == 2, container_report
+assert container_report['layout_contiguous'] is True, container_report
+assert container_report['gaps'] == [], container_report
+assert container_report['overlay_match_indices'] == [1], container_report
+assert container_report['overlay_byte_match'] is True, container_report
+assert container_report['overlay_root_selection_match'] == {
+    'id_matches_root_board_id': True,
+    'rev_matches_root_board_rev': True,
+}, container_report
+assert container_report['base_image_byte_match'] is True, container_report
+assert container_report['selection_candidate_base_indices'] == [0], container_report
+assert container_report['input_hash_changes'] == [], container_report
+assert container_report['entries'][1]['custom'] == [0xabc, 2, 3, 4], container_report
+assert container_report['entries'][1]['root']['board_id'] == 0x100, container_report
+assert container_report['entries'][1]['root']['compatible'] == ['google,overlay'], container_report
+assert container_report['base_pieces'][0]['named_matches'] == ['base-a.dtb'], container_report
+for path, expected in before_hashes.items():
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, path
+
+
+def expect_container_failure(image, merge, output, needle, extra=()):
+    result = subprocess.run([
+        sys.executable, str(script), 'dtbo-container',
+        '--image', str(image), '--merge-report', str(merge),
+        '--output', str(output), *extra,
+    ], capture_output=True, text=True)
+    assert result.returncode != 0, (result.stdout, result.stderr)
+    assert needle in result.stderr, (needle, result.stdout, result.stderr)
+
+
+bad_magic = bytearray(container_data)
+bad_magic[0] ^= 1
+(container_dist / 'bad-magic.img').write_bytes(bad_magic)
+expect_container_failure(
+    container_dist / 'bad-magic.img', container_merge,
+    root / 'bad-magic-output.json', 'invalid DT table magic',
+)
+bad_total = bytearray(container_data)
+struct.pack_into('>I', bad_total, 4, len(container_data) + 1)
+(container_dist / 'bad-total.img').write_bytes(bad_total)
+expect_container_failure(
+    container_dist / 'bad-total.img', container_merge,
+    root / 'bad-total-output.json', 'does not match file size',
+)
+bad_overlap = bytearray(container_data)
+first_offset = struct.unpack_from('>I', bad_overlap, 32 + 4)[0]
+struct.pack_into('>I', bad_overlap, 32 + 32 + 4, first_offset)
+(container_dist / 'bad-overlap.img').write_bytes(bad_overlap)
+expect_container_failure(
+    container_dist / 'bad-overlap.img', container_merge,
+    root / 'bad-overlap-output.json', 'overlaps',
+)
+bad_fdt = bytearray(container_data)
+second_offset = struct.unpack_from('>I', bad_fdt, 32 + 32 + 4)[0]
+struct.pack_into('>I', bad_fdt, second_offset + 4, len(overlay_data) + 4)
+(container_dist / 'bad-fdt.img').write_bytes(bad_fdt)
+expect_container_failure(
+    container_dist / 'bad-fdt.img', container_merge,
+    root / 'bad-fdt-output.json', 'totalsize',
+)
+bad_merge = root / 'bad-overlay-merge.json'
+bad_merge_data = json.loads(container_merge.read_text())
+bad_merge_data['overlay_sha256'] = '0' * 64
+bad_merge.write_text(json.dumps(bad_merge_data))
+expect_container_failure(
+    container_dist / 'dtbo.img', bad_merge,
+    root / 'bad-overlay-output.json', 'overlay hash differs',
+)
+unmatched_merge = root / 'unmatched-overlay-merge.json'
+unmatched_merge_data = json.loads(container_merge.read_text())
+unmatched_merge_data['overlay'] = str(container_dist / 'base-a.dtb')
+unmatched_merge_data['overlay_sha256'] = hashlib.sha256(base0).hexdigest()
+unmatched_merge.write_text(json.dumps(unmatched_merge_data))
+expect_container_failure(
+    container_dist / 'dtbo.img', unmatched_merge,
+    root / 'unmatched-overlay-output.json', 'expected exactly one container payload',
+)
+no_candidate_data = bytearray(container_data)
+struct.pack_into('>II', no_candidate_data, 32 + 32 + 8, 0x999, 0x999)
+(container_dist / 'no-candidate.img').write_bytes(no_candidate_data)
+expect_container_failure(
+    container_dist / 'no-candidate.img', container_merge,
+    root / 'no-candidate-output.json', 'no base selection candidate',
+    ('--require-selection-candidate',),
+)
+expect_container_failure(
+    container_dist / 'dtbo.img', container_merge,
+    container_dist / 'forbidden-output.json', 'inside the verified dist',
+)
 
 bad_dist = root / 'bad-dtbo-dist'
 bad_dist.mkdir()

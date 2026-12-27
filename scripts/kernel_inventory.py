@@ -19,6 +19,13 @@ ELF_SECTION = struct.Struct('<IIQQQQIIQQ')
 ELF_SYMBOL = struct.Struct('<IBBHQQ')
 MODVERSION = struct.Struct('<Q56s')
 FDT_HEADER = struct.Struct('>10I')
+DT_TABLE_HEADER = struct.Struct('>8I')
+DT_TABLE_ENTRY = struct.Struct('>8I')
+FDT_BEGIN_NODE = 1
+FDT_END_NODE = 2
+FDT_PROP = 3
+FDT_NOP = 4
+FDT_END = 9
 MODPOST_SYNTHESIZED_VERSION_SYMBOLS = frozenset({'module_layout'})
 
 
@@ -891,6 +898,368 @@ def split_dtb_image(path, output):
     return pieces
 
 
+def fdt_root_info(payload):
+    if len(payload) < FDT_HEADER.size:
+        raise ValueError('FDT header is truncated')
+    header = FDT_HEADER.unpack_from(payload)
+    magic, total_size, struct_offset, strings_offset, _, version, _, _, strings_size, struct_size = header
+    if magic != 0xd00dfeed:
+        raise ValueError(f'invalid FDT magic: {magic:#x}')
+    if total_size != len(payload):
+        raise ValueError(f'FDT totalsize {total_size} does not match payload size {len(payload)}')
+    struct_end = struct_offset + struct_size
+    strings_end = strings_offset + strings_size
+    if struct_offset < FDT_HEADER.size or struct_end > len(payload):
+        raise ValueError('FDT structure block is outside the payload')
+    if strings_offset < FDT_HEADER.size or strings_end > len(payload):
+        raise ValueError('FDT strings block is outside the payload')
+    if struct_offset % 4 or strings_offset % 4:
+        raise ValueError('FDT structure and strings blocks must be 4-byte aligned')
+    if struct_offset < strings_end and strings_offset < struct_end:
+        raise ValueError('FDT structure and strings blocks overlap')
+    if version < 16:
+        raise ValueError(f'unsupported FDT version {version}')
+    structure = payload[struct_offset:struct_end]
+    strings = payload[strings_offset:strings_end]
+
+    def string_at(offset):
+        if offset < 0 or offset >= len(strings):
+            raise ValueError(f'FDT string offset {offset} is outside the strings block')
+        end = strings.find(b'\0', offset)
+        if end < 0:
+            raise ValueError(f'unterminated FDT string at offset {offset}')
+        return strings[offset:end].decode('utf-8')
+
+    position = 0
+    depth = 0
+    root_seen = False
+    ended = False
+    properties = {}
+    while position + 4 <= len(structure):
+        token = struct.unpack_from('>I', structure, position)[0]
+        position += 4
+        if token == FDT_BEGIN_NODE:
+            end = structure.find(b'\0', position)
+            if end < 0:
+                raise ValueError('unterminated FDT node name')
+            name = structure[position:end].decode('utf-8')
+            position = (end + 1 + 3) & ~3
+            if position > len(structure):
+                raise ValueError('truncated FDT node name padding')
+            if depth == 0:
+                if root_seen or name:
+                    raise ValueError('invalid FDT root node')
+                root_seen = True
+            depth += 1
+        elif token == FDT_END_NODE:
+            if depth == 0:
+                raise ValueError('unbalanced FDT_END_NODE')
+            depth -= 1
+        elif token == FDT_PROP:
+            if depth == 0 or position + 8 > len(structure):
+                raise ValueError('invalid FDT_PROP location or header')
+            length, name_offset = struct.unpack_from('>II', structure, position)
+            position += 8
+            if position + length > len(structure):
+                raise ValueError('truncated FDT property value')
+            value = structure[position:position + length]
+            position = (position + length + 3) & ~3
+            if position > len(structure):
+                raise ValueError('truncated FDT property padding')
+            name = string_at(name_offset)
+            if depth == 1:
+                if name in properties:
+                    raise ValueError(f'duplicate root property {name}')
+                properties[name] = value
+        elif token == FDT_NOP:
+            pass
+        elif token == FDT_END:
+            ended = True
+            break
+        else:
+            raise ValueError(f'unknown FDT structure token {token} at offset {position - 4}')
+    if not root_seen or depth != 0 or not ended:
+        raise ValueError('FDT structure has no balanced root and FDT_END')
+    if any(structure[position:]):
+        raise ValueError('nonzero data follows FDT_END')
+
+    def root_u32(name):
+        value = properties.get(name)
+        if value is None:
+            return None
+        if len(value) != 4:
+            raise ValueError(f'root property {name} is not a u32')
+        return struct.unpack('>I', value)[0]
+
+    compatible_data = properties.get('compatible', b'')
+    if compatible_data and not compatible_data.endswith(b'\0'):
+        raise ValueError('root compatible is not NUL-terminated')
+    compatible = [part.decode('utf-8') for part in compatible_data.split(b'\0') if part]
+    return {
+        'board_id': root_u32('board_id'),
+        'board_rev': root_u32('board_rev'),
+        'compatible': compatible,
+        'property_names': sorted(properties),
+    }
+
+
+def dtbo_container_info(data):
+    if len(data) < DT_TABLE_HEADER.size:
+        raise ValueError('DT table header is truncated')
+    fields = DT_TABLE_HEADER.unpack_from(data)
+    magic, total_size, header_size, entry_size, entry_count, entries_offset, page_size, version = fields
+    if magic != 0xd7b7ab1e:
+        raise ValueError(f'invalid DT table magic: {magic:#x}')
+    if total_size != len(data):
+        raise ValueError(f'DT table total_size {total_size} does not match file size {len(data)}')
+    if header_size != DT_TABLE_HEADER.size or entry_size != DT_TABLE_ENTRY.size:
+        raise ValueError(f'unsupported DT table header/entry sizes {header_size}/{entry_size}')
+    if version != 0:
+        raise ValueError(f'unsupported DT table version {version}')
+    if entry_count == 0 or page_size == 0:
+        raise ValueError('DT table entry count and page size must be nonzero')
+    if entries_offset < header_size:
+        raise ValueError('DT entries overlap the header')
+    if entries_offset % 4:
+        raise ValueError('DT entries must be 4-byte aligned')
+    table_end = entries_offset + entry_count * entry_size
+    if table_end > total_size:
+        raise ValueError('DT entries extend beyond total_size')
+    if any(data[header_size:entries_offset]):
+        raise ValueError('nonzero data precedes the DT entries')
+
+    entries = []
+    for index in range(entry_count):
+        offset = entries_offset + index * entry_size
+        entry_fields = DT_TABLE_ENTRY.unpack_from(data, offset)
+        dt_size, dt_offset, entry_id, revision = entry_fields[:4]
+        custom = list(entry_fields[4:])
+        if dt_size < FDT_HEADER.size or dt_offset < table_end or dt_offset + dt_size > total_size:
+            raise ValueError(f'entry {index} has invalid payload bounds')
+        if dt_offset % 4:
+            raise ValueError(f'entry {index} payload is not 4-byte aligned')
+        payload = data[dt_offset:dt_offset + dt_size]
+        try:
+            root = fdt_root_info(payload)
+        except (UnicodeDecodeError, ValueError) as error:
+            raise ValueError(f'entry {index} has invalid FDT: {error}') from error
+        entries.append({
+            'index': index,
+            'offset': dt_offset,
+            'size': dt_size,
+            'sha256': sha256_bytes(payload),
+            'id': entry_id,
+            'rev': revision,
+            'custom': custom,
+            'root': root,
+        })
+
+    gaps = []
+    cursor = table_end
+    for entry in sorted(entries, key=lambda item: item['offset']):
+        if entry['offset'] < cursor:
+            raise ValueError(f'entry {entry["index"]} payload overlaps an earlier payload or table')
+        gap = data[cursor:entry['offset']]
+        if any(gap):
+            raise ValueError(f'nonzero gap before entry {entry["index"]} payload')
+        if gap:
+            gaps.append({'offset': cursor, 'size': len(gap), 'before_entry': entry['index']})
+        cursor = entry['offset'] + entry['size']
+    trailing = data[cursor:]
+    if any(trailing):
+        raise ValueError('nonzero trailing data follows the last payload')
+    if trailing:
+        gaps.append({'offset': cursor, 'size': len(trailing), 'before_entry': None})
+    layout_contiguous = (
+        entries_offset == header_size
+        and entries[0]['offset'] == table_end
+        and all(
+            entries[index]['offset'] + entries[index]['size'] == entries[index + 1]['offset']
+            for index in range(len(entries) - 1)
+        )
+        and cursor == total_size
+    )
+    return {
+        'header': {
+            'magic': f'{magic:08x}',
+            'total_size': total_size,
+            'header_size': header_size,
+            'dt_entry_size': entry_size,
+            'dt_entry_count': entry_count,
+            'dt_entries_offset': entries_offset,
+            'page_size': page_size,
+            'version': version,
+        },
+        'entries': entries,
+        'gaps': gaps,
+        'layout_contiguous': layout_contiguous,
+    }
+
+
+def run_dtbo_container(args):
+    image = args.image.resolve()
+    merge_report_path = args.merge_report.resolve()
+    output = args.output.resolve()
+    dist = image.parent
+    if output == dist or dist in output.parents:
+        raise ValueError('output must not be inside the verified dist')
+    merge_report = json.loads(merge_report_path.read_text())
+
+    def report_path(value):
+        path = Path(value)
+        if not path.is_absolute():
+            path = merge_report_path.parent / path
+        return path.resolve()
+
+    overlay = report_path(merge_report['overlay'])
+    dtb_image = report_path(merge_report['dtb_image'])
+    base_pieces = merge_report['base_pieces']
+    if not base_pieces:
+        raise ValueError('merge report has no base pieces')
+    named_paths = []
+    for piece in base_pieces:
+        for name in piece.get('named_matches', []):
+            path = (dtb_image.parent / name).resolve()
+            if path.parent != dtb_image.parent:
+                raise ValueError(f'named base escapes dist: {name}')
+            named_paths.append(path)
+    inputs = {
+        image,
+        merge_report_path,
+        overlay,
+        dtb_image,
+        *(report_path(piece['path']) for piece in base_pieces),
+        *named_paths,
+    }
+    if output in inputs:
+        raise ValueError('output must not overwrite an input')
+    missing = sorted(str(path) for path in inputs if not path.is_file())
+    if missing:
+        raise ValueError(f'missing inputs: {missing}')
+    input_hashes_before = {str(path): sha256_file(path) for path in sorted(inputs)}
+
+    data = image.read_bytes()
+    container = dtbo_container_info(data)
+    entries = container['entries']
+    if args.expect_entries is not None and len(entries) != args.expect_entries:
+        raise ValueError(f'expected {args.expect_entries} entries, found {len(entries)}')
+    overlay_data = overlay.read_bytes()
+    overlay_sha256 = sha256_bytes(overlay_data)
+    if overlay_sha256 != merge_report['overlay_sha256']:
+        raise ValueError('overlay hash differs from the merge report')
+    overlay_matches = [entry for entry in entries if entry['sha256'] == overlay_sha256]
+    if len(overlay_matches) != 1:
+        raise ValueError(f'expected exactly one container payload matching the overlay, found {len(overlay_matches)}')
+    overlay_entry = overlay_matches[0]
+    overlay_byte_match = data[
+        overlay_entry['offset']:overlay_entry['offset'] + overlay_entry['size']
+    ] == overlay_data
+    if not overlay_byte_match:
+        raise ValueError('overlay payload bytes differ from the merge report overlay')
+
+    dtb_data = dtb_image.read_bytes()
+    if sha256_bytes(dtb_data) != merge_report['dtb_image_sha256']:
+        raise ValueError('dtb.img hash differs from the merge report')
+    position = 0
+    checked_bases = []
+    selection_candidates = []
+    for index, piece in enumerate(base_pieces):
+        if piece['index'] != index or piece['offset'] != position:
+            raise ValueError(f'base piece {index} has inconsistent index or offset')
+        piece_path = report_path(piece['path'])
+        piece_data = piece_path.read_bytes()
+        if piece['size'] != len(piece_data) or piece['sha256'] != sha256_bytes(piece_data):
+            raise ValueError(f'base piece {index} size or hash differs from the merge report')
+        if dtb_data[position:position + len(piece_data)] != piece_data:
+            raise ValueError(f'base piece {index} bytes differ from dtb.img')
+        root = fdt_root_info(piece_data)
+        checked_names = []
+        for name in piece.get('named_matches', []):
+            named_data = (dtb_image.parent / name).read_bytes()
+            if named_data != piece_data:
+                raise ValueError(f'named base {name} differs from base piece {index}')
+            checked_names.append(name)
+        if (
+            root['board_id'] is not None
+            and root['board_rev'] is not None
+            and overlay_entry['id'] == root['board_id']
+            and overlay_entry['rev'] == root['board_rev']
+        ):
+            selection_candidates.append(index)
+        checked_bases.append({
+            'index': index,
+            'offset': position,
+            'size': len(piece_data),
+            'sha256': piece['sha256'],
+            'path': str(piece_path),
+            'named_matches': checked_names,
+            'root': root,
+        })
+        position += len(piece_data)
+    if position != len(dtb_data):
+        raise ValueError('base pieces do not cover dtb.img exactly')
+    if args.require_selection_candidate and not selection_candidates:
+        raise ValueError('no base selection candidate matches the overlay entry id/rev')
+
+    def optional_match(entry_value, root_value):
+        return None if root_value is None else entry_value == root_value
+
+    input_hash_changes = hash_changes(input_hashes_before)
+    if input_hash_changes:
+        raise ValueError(f'input hashes changed: {input_hash_changes}')
+    result = {
+        'image': str(image),
+        'image_sha256': sha256_bytes(data),
+        **container,
+        'overlay': str(overlay),
+        'overlay_sha256': overlay_sha256,
+        'overlay_match_indices': [overlay_entry['index']],
+        'overlay_byte_match': overlay_byte_match,
+        'overlay_root_selection_match': {
+            'id_matches_root_board_id': optional_match(overlay_entry['id'], overlay_entry['root']['board_id']),
+            'rev_matches_root_board_rev': optional_match(overlay_entry['rev'], overlay_entry['root']['board_rev']),
+        },
+        'dtb_image': str(dtb_image),
+        'dtb_image_sha256': sha256_bytes(dtb_data),
+        'base_image_byte_match': True,
+        'base_pieces': checked_bases,
+        'selection_candidate_base_indices': selection_candidates,
+        'input_hash_changes': input_hash_changes,
+        'limitations': [
+            'Static container and FDT validation does not prove the bootloader selection algorithm or runtime choice.',
+            'Root id/rev matches are selection candidates only; multiple matching bases remain ambiguous.',
+            'Overlay application and compatible presence do not prove compilation, module loading, probing, or hardware support.',
+        ],
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
+    header = container['header']
+    print(f'image_sha256={result["image_sha256"]}')
+    print(
+        f'entries={len(entries)} total_size={header["total_size"]} '
+        f'entries_offset={header["dt_entries_offset"]} page_size={header["page_size"]} '
+        f'layout_contiguous={container["layout_contiguous"]}'
+    )
+    for entry in entries:
+        root = entry['root']
+        compatible = '|'.join(root['compatible']) or '-'
+        board_id = '-' if root['board_id'] is None else f'{root["board_id"]:#x}'
+        board_rev = '-' if root['board_rev'] is None else f'{root["board_rev"]:#x}'
+        custom = ','.join(f'{value:#x}' for value in entry['custom'])
+        print(
+            f'entry-{entry["index"]:02d}: id={entry["id"]:#x} rev={entry["rev"]:#x} '
+            f'custom=[{custom}] size={entry["size"]} board_id={board_id} '
+            f'board_rev={board_rev} compatible={compatible}'
+        )
+    print(f'overlay_match_indices={result["overlay_match_indices"]}')
+    print(f'overlay_byte_match={overlay_byte_match}')
+    print(f'overlay_root_selection_match={result["overlay_root_selection_match"]}')
+    print(f'base_image_byte_match=True base_pieces={len(checked_bases)}')
+    print(f'selection_candidate_base_indices={selection_candidates}')
+    print(f'input_hash_changes={input_hash_changes}')
+    print(f'output={output}')
+
+
 def dts_inventory(path):
     text = path.read_text(errors='replace')
     compatible_values = set()
@@ -1117,6 +1486,13 @@ def main():
     dtbo.add_argument('--apply-overlays', action='store_true')
     dtbo.add_argument('--output', type=Path, required=True)
     dtbo.set_defaults(handler=run_dtbo)
+    container = subparsers.add_parser('dtbo-container')
+    container.add_argument('--image', type=Path, required=True)
+    container.add_argument('--merge-report', type=Path, required=True)
+    container.add_argument('--expect-entries', type=int)
+    container.add_argument('--require-selection-candidate', action='store_true')
+    container.add_argument('--output', type=Path, required=True)
+    container.set_defaults(handler=run_dtbo_container)
     args = parser.parse_args()
     try:
         args.handler(args)
