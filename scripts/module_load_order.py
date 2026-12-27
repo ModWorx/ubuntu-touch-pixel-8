@@ -227,6 +227,7 @@ def analyze(image, inventory, target, consumer):
             if module in load_lines and load_lines[module] < consumer_line
         ],
         'limitations': [
+            'Load-list lines are not effective load order; hard dependencies can load a module earlier.',
             'Reverse trigger closure identifies possible earlier loads, not successful insmod or driver probing.',
             'Static metadata does not validate runtime power management or hardware behavior.',
             'Alias records rejected by the pinned three-token callback are reported as skipped; pinned ParseCfg ignores callback failure.',
