@@ -146,6 +146,29 @@ def compatible(path, nodes):
     return ','.join(values) if values else '-'
 
 
+def node_name(path):
+    return path.rsplit('/', 1)[-1].split('@', 1)[0]
+
+
+def node_status(path, nodes):
+    node = nodes.get(path)
+    if node is None:
+        return 'missing'
+    value = node['props'].get('status')
+    return value.strip().strip('"') if value is not None else 'absent(default-available)'
+
+
+def node_available(path, nodes):
+    return node_status(path, nodes) in {'absent(default-available)', 'ok', 'okay'}
+
+
+def normalized_reg(path, nodes):
+    node = nodes.get(path)
+    if node is None:
+        return ''
+    return ' '.join(node['props'].get('reg', '').split()).lower()
+
+
 def short(value):
     value = ' '.join(value.split())
     return value if len(value) <= 220 else value[:217] + '...'
@@ -186,6 +209,22 @@ def pair_description(row, nodes):
     )
 
 
+def pair_resource_description(row, nodes):
+    left, right, _, _ = row
+    return (
+        f'{pair_description(row, nodes)} | left reg={short(normalized_reg(left, nodes) or "<absent>")} '
+        f'status={node_status(left, nodes)}; right reg={short(normalized_reg(right, nodes) or "<absent>")} '
+        f'status={node_status(right, nodes)}'
+    )
+
+
+def duplicate_reg_candidate(row, nodes):
+    left, right, _, _ = row
+    left_reg = normalized_reg(left, nodes)
+    right_reg = normalized_reg(right, nodes)
+    return bool(left_reg) and left_reg == right_reg and node_available(left, nodes) and node_available(right, nodes)
+
+
 def warning_path(message):
     return message.split(':', 1)[0]
 
@@ -205,6 +244,7 @@ def base_group_key(category, message, nodes):
             left, right = match.groups()
             return (
                 category, warning_parent(left, nodes), warning_parent(right, nodes),
+                node_name(left), node_name(right),
                 address_kind(left, nodes), address_kind(right, nodes),
                 compatible(left, nodes), compatible(right, nodes),
             )
@@ -212,7 +252,7 @@ def base_group_key(category, message, nodes):
     if category == 'unit_address_vs_reg':
         direction = 'reg-without-unit' if 'node has a reg or ranges property' in message else 'unit-without-reg'
         return (
-            category, warning_parent(path, nodes), compatible(path, nodes),
+            category, warning_parent(path, nodes), node_name(path), compatible(path, nodes),
             address_kind(path, nodes), direction,
         )
     return category, path, short(message)
@@ -279,6 +319,7 @@ def run(args):
     for key, count in sorted_base_groups:
         full.append(f'{count}x {group_description(key)}')
     full.append('## pre-existing unique_unit_address pairs')
+    base_pair_rows = []
     for (category, message), count in sorted(base_counts.items()):
         if category != 'unique_unit_address':
             continue
@@ -286,9 +327,18 @@ def run(args):
         if match:
             left, right = match.groups()
             kinds = (address_kind(left, base_nodes), address_kind(right, base_nodes))
-            full.append(pair_description((left, right, kinds, count), base_nodes))
+            row = (left, right, kinds, count)
+            base_pair_rows.append(row)
+            full.append(pair_resource_description(row, base_nodes))
         else:
             full.append(f'unparsed pair: {count}x {message}')
+    base_reg_candidates = [row for row in base_pair_rows if duplicate_reg_candidate(row, base_nodes)]
+    full.append('## pre-existing duplicate-reg availability')
+    for row in base_pair_rows:
+        if 'reg' not in row[2]:
+            continue
+        label = 'CANDIDATE' if duplicate_reg_candidate(row, base_nodes) else 'not-an-available-identical-reg-pair'
+        full.append(f'{label}: {pair_resource_description(row, base_nodes)}')
     full.append('## pre-existing node classification')
     for path in sorted(base_paths):
         full.append(f'### {path}')
@@ -306,6 +356,11 @@ def run(args):
         print(f'  {count}x {group_description(key)}')
     if len(sorted_base_groups) > 12:
         print(f'  ... {len(sorted_base_groups) - 12} more groups in the full report')
+    print(f'Base duplicate-reg available candidates: {len(base_reg_candidates)}')
+    for row in sorted(base_reg_candidates)[:20]:
+        print('  ' + pair_resource_description(row, base_nodes))
+    if len(base_reg_candidates) > 20:
+        print(f'  ... {len(base_reg_candidates) - 20} more candidates in the full report')
     for (category, message), count in sorted(base_counts.items()):
         if category not in {'unique_unit_address', 'unit_address_vs_reg'}:
             print(f'  {count}x {category}: {message}')

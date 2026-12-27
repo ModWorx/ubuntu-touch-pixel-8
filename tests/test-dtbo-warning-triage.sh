@@ -51,6 +51,26 @@ dts_path.write_text('''/dts-v1/;
             compatible = "vendor,base-b";
         };
     };
+    conflicta@2000 {
+        compatible = "vendor,conflict-a";
+        reg = <0x00 0x2000 0x00 0x100>;
+        status = "okay";
+    };
+    conflictb@2000 {
+        compatible = "vendor,conflict-b";
+        reg = <0x00 0x2000 0x00 0x100>;
+        status = "okay";
+    };
+    alternativea@3000 {
+        compatible = "vendor,alternative-a";
+        reg = <0x00 0x3000 0x00 0x100>;
+        status = "okay";
+    };
+    alternativeb@3000 {
+        compatible = "vendor,alternative-b";
+        reg = <0x00 0x3000 0x00 0x100>;
+        status = "disabled";
+    };
     bus@1000 {
         reg = <0x00 0x1000 0x00 0x100>;
         device@0 {
@@ -67,6 +87,8 @@ base_dts_path.write_text(dts_path.read_text())
 base_stderr = '\n'.join([
     'base: Warning (unit_address_vs_reg): /odm/sensor@0: node has a unit name, but no reg or ranges property',
     'base: Warning (unique_unit_address): /odm/baseb@0: duplicate unit-address (also used in node /odm/basea@0)',
+    'base: Warning (unique_unit_address): /conflictb@2000: duplicate unit-address (also used in node /conflicta@2000)',
+    'base: Warning (unique_unit_address): /alternativeb@3000: duplicate unit-address (also used in node /alternativea@3000)',
 ]) + '\n'
 merged_stderr = base_stderr + '\n'.join([
     'merged: Warning (avoid_unnecessary_addr_size): /odm: unnecessary #address-cells/#size-cells without "ranges" or child "reg" property',
@@ -100,23 +122,27 @@ if result.returncode:
     print(result.stdout)
     print(result.stderr, file=sys.stderr)
     raise SystemExit('warning triage fixture failed')
-assert 'base-00: preexisting=2' in result.stdout, result.stdout
+assert 'base-00: preexisting=4' in result.stdout, result.stdout
 assert 'base-01: preexisting=0' in result.stdout, result.stdout
 assert 'base-00: added=6 removed=0' in result.stdout, result.stdout
 assert 'base-01: added=1 removed=0' in result.stdout, result.stdout
-assert 'Pre-existing base warnings: 2' in result.stdout, result.stdout
+assert 'Pre-existing base warnings: 4' in result.stdout, result.stdout
+assert 'Base duplicate-reg available candidates: 1' in result.stdout, result.stdout
+assert '/conflictb@2000' in result.stdout, result.stdout
 assert len(result.stdout.splitlines()) < 100, result.stdout
 assert "'with-reg': 1" in result.stdout, result.stdout
 assert "'no-reg': 1" in result.stdout, result.stdout
 assert '/gpa7' in result.stdout, result.stdout
 assert 'provider #interrupt-cells = <0x03>' in result.stdout, result.stdout
 report_text = output_path.read_text()
-assert '## pre-existing warnings=2' in report_text, report_text
+assert '## pre-existing warnings=4' in report_text, report_text
 assert '## pre-existing warning groups' in report_text, report_text
 assert 'source_base_dts=' in report_text, report_text
 assert '/odm/basea@0' in report_text, report_text
 assert '### /odm/basea@0' in report_text, report_text
 assert '/odm/baseb@0' in report_text, report_text
+assert 'CANDIDATE: 1x /conflictb@2000' in report_text, report_text
+assert 'not-an-available-identical-reg-pair: 1x /alternativeb@3000' in report_text, report_text
 assert '/bus@1000/device@0' in report_text, report_text
 assert '/bus@1000/other@0' in report_text, report_text
 assert 'parent=/odm' in report_text, report_text
