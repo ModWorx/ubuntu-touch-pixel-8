@@ -187,6 +187,21 @@ The pins in `versions.env` and `manifests/shiba.xml` are initial reviewed revisi
 ./scripts/verify-kernel-artifacts.sh
 ```
 
+To run REUSE against only the committed tree, excluding unrelated files in the working directory, extract a temporary archive and run lint from inside it. This REUSE version does not accept a directory argument:
+
+```bash
+tmp=$(mktemp -d)
+git archive HEAD | tar -x -C "$tmp"
+(
+  cd "$tmp" && reuse lint
+)
+rc=$?
+rm -rf "$tmp"
+test "$rc" -eq 0
+```
+
+At `7035690`, this clean-archive check passed on the external PC with copyright and license information for 54/54 files, zero read errors and zero invalid SPDX expressions. The host emitted an `apt_pkg.init()` warning about a missing `/etc/apt/apt.conf.d/` directory, but lint completed successfully. Running `reuse lint` directly in the repository root can additionally scan unrelated files such as `.bash_history`; do not alter those files merely to make project lint pass.
+
 When the pinned boot-image tools are restored, the optional real-tool synthetic test is:
 
 ```bash
