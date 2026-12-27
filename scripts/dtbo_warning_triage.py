@@ -13,7 +13,9 @@ CELL_RE = re.compile(r'<\s*(0x[0-9a-fA-F]+|[0-9]+)')
 SUMMARY_PROPERTIES = (
     'reg', 'ranges', '#address-cells', '#size-cells', 'interrupt-parent',
     'interrupts', '#interrupt-cells', 'phandle', 'status', 'fp-gpio-irq',
-    'max777x9,irq-gpio', 'channel', 'i2c-addr', 'node-name',
+    'max777x9,irq-gpio', 'channel', 'i2c-bus', 'i2c-addr', 'node-name',
+    'linux,code', 'label', 'rail-name', 'comp', 'dai_id', 'src', 'srcid',
+    'in_mul', 'out_mul',
 )
 
 
@@ -188,6 +190,38 @@ def warning_path(message):
     return message.split(':', 1)[0]
 
 
+def warning_parent(path, nodes):
+    node = nodes.get(path)
+    if node is not None:
+        return node['parent']
+    return path.rsplit('/', 1)[0] or '/'
+
+
+def base_group_key(category, message, nodes):
+    path = warning_path(message)
+    if category == 'unique_unit_address':
+        match = PAIR_RE.match(message)
+        if match:
+            left, right = match.groups()
+            return (
+                category, warning_parent(left, nodes), warning_parent(right, nodes),
+                address_kind(left, nodes), address_kind(right, nodes),
+                compatible(left, nodes), compatible(right, nodes),
+            )
+        return category, 'unparsed', short(message)
+    if category == 'unit_address_vs_reg':
+        direction = 'reg-without-unit' if 'node has a reg or ranges property' in message else 'unit-without-reg'
+        return (
+            category, warning_parent(path, nodes), compatible(path, nodes),
+            address_kind(path, nodes), direction,
+        )
+    return category, path, short(message)
+
+
+def group_description(key):
+    return short(f'{key[0]}: ' + '; '.join(str(value) for value in key[1:]))
+
+
 def run(args):
     report_path = args.report.resolve()
     report = json.loads(report_path.read_text())
@@ -195,20 +229,86 @@ def run(args):
     if args.base not in results:
         raise ValueError(f'base {args.base} is not present in {report_path}')
     deltas = {index: warning_delta(result) for index, result in results.items()}
+    base_counts_by_index = {
+        index: warning_counts(result['base_decompilation']['stderr'])
+        for index, result in results.items()
+    }
     for index in sorted(deltas):
+        base_counts = base_counts_by_index[index]
+        base_categories = category_counts(base_counts)
+        base_category_text = ', '.join(f'{key}={base_categories[key]}' for key in sorted(base_categories))
+        print(f'base-{index:02d}: preexisting={sum(base_counts.values())}' + (f' {base_category_text}' if base_category_text else ''))
         added, removed = deltas[index]
         categories = category_counts(added)
         category_text = ', '.join(f'{key}={categories[key]}' for key in sorted(categories))
-        print(f'base-{index:02d}: added={sum(added.values())} removed={sum(removed.values())} {category_text}')
+        print(f'base-{index:02d}: added={sum(added.values())} removed={sum(removed.values())}' + (f' {category_text}' if category_text else ''))
     added, removed = deltas[args.base]
+    base_counts = base_counts_by_index[args.base]
     dts_path = (args.dts or report_path.parent / f'merged-{args.base:02d}.dts').resolve()
+    base_dts_path = (args.base_dts or report_path.parent / f'base-{args.base:02d}.dts').resolve()
     output_path = (args.output or report_path.parent / f'warning-triage-{args.base:02d}.txt').resolve()
-    if output_path in {report_path, dts_path}:
+    input_paths = (report_path, dts_path, base_dts_path)
+    if output_path in input_paths:
         raise ValueError('output must not overwrite an input report or DTS')
-    input_hashes = {path: sha256_file(path) for path in (report_path, dts_path)}
+    input_hashes = {path: sha256_file(path) for path in input_paths}
     lines, nodes = parse_dts(dts_path)
     phandles = phandle_nodes(nodes)
-    full = [f'base={args.base}', f'source_report={report_path}', f'source_dts={dts_path}']
+    base_lines, base_nodes = parse_dts(base_dts_path)
+    base_phandles = phandle_nodes(base_nodes)
+    full = [
+        f'base={args.base}',
+        f'source_report={report_path}',
+        f'source_dts={dts_path}',
+        f'source_base_dts={base_dts_path}',
+    ]
+    full.append(f'## pre-existing warnings={sum(base_counts.values())}')
+    for (category, message), count in sorted(base_counts.items()):
+        full.append(f'{category}: {count}x {message}')
+    base_groups = Counter()
+    base_paths = set()
+    for (category, message), count in base_counts.items():
+        base_groups[base_group_key(category, message, base_nodes)] += count
+        path = warning_path(message)
+        base_paths.add(path)
+        if category == 'unique_unit_address':
+            match = PAIR_RE.match(message)
+            if match:
+                base_paths.update(match.groups())
+    full.append('## pre-existing warning groups')
+    sorted_base_groups = sorted(base_groups.items(), key=lambda item: (-item[1], item[0]))
+    for key, count in sorted_base_groups:
+        full.append(f'{count}x {group_description(key)}')
+    full.append('## pre-existing unique_unit_address pairs')
+    for (category, message), count in sorted(base_counts.items()):
+        if category != 'unique_unit_address':
+            continue
+        match = PAIR_RE.match(message)
+        if match:
+            left, right = match.groups()
+            kinds = (address_kind(left, base_nodes), address_kind(right, base_nodes))
+            full.append(pair_description((left, right, kinds, count), base_nodes))
+        else:
+            full.append(f'unparsed pair: {count}x {message}')
+    full.append('## pre-existing node classification')
+    for path in sorted(base_paths):
+        full.append(f'### {path}')
+        node = base_nodes.get(path)
+        if node:
+            full.extend(base_lines[node['start'] - 1:node['end']])
+        else:
+            full.append('NOT FOUND')
+        full.extend(node_summary(path, base_nodes, base_phandles))
+    print(f'\nPre-existing base warnings: {sum(base_counts.values())}')
+    base_categories = category_counts(base_counts)
+    for category in sorted(base_categories):
+        print(f'  {category}: {base_categories[category]} groups={sum(1 for key in base_groups if key[0] == category)}')
+    for key, count in sorted_base_groups[:12]:
+        print(f'  {count}x {group_description(key)}')
+    if len(sorted_base_groups) > 12:
+        print(f'  ... {len(sorted_base_groups) - 12} more groups in the full report')
+    for (category, message), count in sorted(base_counts.items()):
+        if category not in {'unique_unit_address', 'unit_address_vs_reg'}:
+            print(f'  {count}x {category}: {message}')
     for label, counts in (('added', added), ('removed', removed)):
         full.append(f'## {label} warnings={sum(counts.values())}')
         for (category, message), count in sorted(counts.items()):
@@ -300,6 +400,7 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--base', type=int, default=0)
     parser.add_argument('--dts', type=Path)
+    parser.add_argument('--base-dts', type=Path)
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     try:
