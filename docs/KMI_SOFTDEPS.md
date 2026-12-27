@@ -41,6 +41,6 @@ A separate hash-gated analysis found `s2mpg14_key` directly in `modules.dep` wit
 
 ## Validation scope
 
-Fresh extraction returned `metadata_rc=0` with `input_changed=False`; the GSA, GSA-consumer, and alias-impact analyses returned zero. Full PC `SKIP_VENDOR=1 ./scripts/verify.sh` and clean-archive REUSE passed at `0a57e3d` with 58/58 files covered. Later parser and documentation heads require their own full PC run; focused test and analysis passes are not represented as a full-suite result.
+Fresh extraction returned `metadata_rc=0` with `input_changed=False`; the GSA, GSA-consumer, and alias-impact analyses returned zero. Full PC `SKIP_VENDOR=1 ./scripts/verify.sh` and clean-archive REUSE passed at `6aa023a` with 58/58 files covered. The subsequent documentation-only validation record is not represented as a separately tested head; the full-suite result is attributed to `6aa023a`.
 
 The existing verified dist predates kernel patch `0007`; this softdep review does not rebuild it or establish post-patch KMI/DTBO validity. Static dependency and source matching do not prove module loading, driver probing, bootability, or hardware support.

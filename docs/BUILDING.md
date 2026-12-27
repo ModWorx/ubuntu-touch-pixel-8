@@ -212,7 +212,7 @@ rm -rf "$tmp"
 test "$rc" -eq 0
 ```
 
-At `0a57e3d`, the external PC passed the complete `SKIP_VENDOR=1 ./scripts/verify.sh` run with `verify_rc=0` and this clean-archive check with `reuse_rc=0`. REUSE reported copyright and license information for 58/58 files, zero read errors and zero invalid SPDX expressions. Later parser and documentation heads require their own full PC run; focused test and real-metadata analysis passes are not represented as a full-suite result. The host emitted an `apt_pkg.init()` warning about a missing `/etc/apt/apt.conf.d/` directory, but lint completed successfully. Running `reuse lint` directly in the repository root can additionally scan unrelated files such as `.bash_history`; do not alter those files merely to make project lint pass.
+At `6aa023a`, the external PC passed the complete `SKIP_VENDOR=1 ./scripts/verify.sh` run with `verify_rc=0` and this clean-archive check with `reuse_rc=0`. REUSE reported copyright and license information for 58/58 files, zero read errors and zero invalid SPDX expressions. The subsequent documentation-only validation record is not represented as a separately tested head; the full suite and REUSE results are attributed to `6aa023a`. The host emitted an `apt_pkg.init()` warning about a missing `/etc/apt/apt.conf.d/` directory, but lint completed successfully. Running `reuse lint` directly in the repository root can additionally scan unrelated files such as `.bash_history`; do not alter those files merely to make project lint pass.
 
 When the pinned boot-image tools are restored, the optional real-tool synthetic test is:
 
