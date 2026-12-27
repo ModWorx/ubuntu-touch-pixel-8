@@ -126,6 +126,7 @@ PY
 "${REPO_ROOT}/tests/test-kernel-artifacts.sh"
 "${REPO_ROOT}/tests/test-kernel-inventory.sh"
 "${REPO_ROOT}/tests/test-module-load-order.sh"
+"${REPO_ROOT}/tests/test-dtbo-driver-inventory.sh"
 "${REPO_ROOT}/tests/test-dtbo-warning-triage.sh"
 "${REPO_ROOT}/tests/test-adaptation-tools.sh"
 "${REPO_ROOT}/tests/test-prepare-ubports-kernel.sh"

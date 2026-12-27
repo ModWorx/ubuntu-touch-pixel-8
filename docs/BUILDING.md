@@ -154,6 +154,21 @@ python3 scripts/kernel_inventory.py dtbo \
 
 The resulting `dtbo-merge.json` and `merged-*.dts` files provide static compatible/property inventories for every tested base. The report splits dtc’s literal `\0` string-list separators and compares base, overlay, input-union and merged compatible sets in both directions. Differences can be intentional property replacements and require target-source review; they are not automatically data loss. Libufdt applies overlay fragments rather than arbitrary overlay-root properties, so `board_id` and `board_rev` can remain selection metadata outside the merged root. At `4d8a2f9`, the external PC rerun reported for each of four bases 160 base values, 48 overlay values, a 208-value input union and 206 merged values. The only absent input values were `google,zuma` and `samsung,s6e3hc3`, with no merged-only values. The root fragment replaces the former root compatible; binary fixups map overlay fragments 84 and 86 to the same `drmdsim0` target, where the later `google,bigsurf` property replaces `samsung,s6e3hc3`. Each merged decompilation returned success but emitted 931 warning lines, which are classified separately below and in [DTBO_WARNINGS.md](DTBO_WARNINGS.md). These results do not select the bootloader's base DTB, verify the 19-entry `dtbo.img` container/selection metadata, prove a correct merged runtime tree, or demonstrate driver probing. The default overlay is `zuma-shiba-mp.dtbo`; use `--overlay` only for a separately reviewed overlay.
 
+### Compatible-to-driver inventory
+
+After the apply-stage inventory and KMI archive report exist, map the input compatible values against generated module aliases and pinned source literals:
+
+```bash
+python3 scripts/dtbo_driver_inventory.py \
+  --dist "$D" \
+  --inventory "$OUT" \
+  --source-root "$ROOT/workdir/kernel" \
+  --output "$OUT/dtbo/driver-inventory.json" \
+  --work "$OUT"
+```
+
+This requires `debugfs`, plus `simg2img` for sparse DLKM images. It verifies the boot image against the KMI inventory and the derived CPIO against the fresh fragment, reads boot/system/vendor `modules.alias`, maps alias module names to dist paths, and searches the pinned source only for values without an alias match. The full JSON records every value, per-base merged presence, alias/source candidates and input-hash checks; the terminal prints only counts and review values. Progress is printed while the source search runs. Alias and literal matches remain review candidates, not proof of binding or runtime probing; macro-generated compatibles, custom software nodes and binding-only values can remain unresolved for manual classification. The output and temporary files stay outside the verified dist.
+
 ### Compact DTBO warning triage
 
 Run the read-only warning delta report from the repository root after the apply-stage inventory:
