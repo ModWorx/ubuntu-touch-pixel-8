@@ -7,14 +7,16 @@ trap 'rm -rf "${TEST_ROOT}"' EXIT
 
 make_tree() {
     local root="$1"
-    mkdir -p "${root}/kernel/private/devices/google/shusky" "${root}/kernel/private/devices/google/zuma"
+    mkdir -p "${root}/kernel/private/devices/google/shusky/dts" "${root}/kernel/private/devices/google/zuma"
     cp "${REPO_ROOT}/tests/fixtures/shusky-BUILD.bazel" "${root}/kernel/private/devices/google/shusky/BUILD.bazel"
     cp "${REPO_ROOT}/tests/fixtures/zuma-constants.bzl" "${root}/kernel/private/devices/google/zuma/constants.bzl"
+    cp "${REPO_ROOT}/tests/fixtures/zuma-shiba-camera.dtsi" "${root}/kernel/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi"
 }
 
 check_final_tree() {
     local root="$1"
     local build_file="${root}/kernel/private/devices/google/shusky/BUILD.bazel"
+    local camera_dtsi="${root}/kernel/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi"
     grep -q 'name = "halium_defconfig"' "${build_file}"
     grep -q 'name = "halium_symbols"' "${build_file}"
     grep -q 'visibility = \["//visibility:public"\]' "${build_file}"
@@ -28,14 +30,18 @@ check_final_tree() {
     cmp "${REPO_ROOT}/kernel/halium-modules.config" "${root}/kernel/private/devices/google/shusky/halium-modules.config"
     cmp "${REPO_ROOT}/kernel/halium.symbols" "${root}/kernel/private/devices/google/shusky/halium.symbols"
     grep -q '"drivers/bluetooth/hci_vhci.ko"' "${root}/kernel/private/devices/google/zuma/constants.bzl"
+    [[ "$(grep -Fc 'Shares hsi2c_1 address 0x24 with ois-djinn; keep node-name distinct.' "${camera_dtsi}" || true)" == 1 ]]
+    [[ "$(grep -Fc 'Shares hsi2c_1 address 0x24 with eeprom-djinn; keep node-name distinct.' "${camera_dtsi}" || true)" == 1 ]]
 }
 
 make_tree "${TEST_ROOT}/fresh"
 BUILD_ROOT="${TEST_ROOT}/fresh" "${REPO_ROOT}/scripts/apply-kernel-patches.sh" >/dev/null
 check_final_tree "${TEST_ROOT}/fresh"
 cp "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/BUILD.bazel" "${TEST_ROOT}/BUILD.bazel.before-rerun"
+cp "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi" "${TEST_ROOT}/zuma-shiba-camera.dtsi.before-rerun"
 BUILD_ROOT="${TEST_ROOT}/fresh" "${REPO_ROOT}/scripts/apply-kernel-patches.sh" >/dev/null
 cmp "${TEST_ROOT}/BUILD.bazel.before-rerun" "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/BUILD.bazel"
+cmp "${TEST_ROOT}/zuma-shiba-camera.dtsi.before-rerun" "${TEST_ROOT}/fresh/kernel/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi"
 check_final_tree "${TEST_ROOT}/fresh"
 
 make_tree "${TEST_ROOT}/upgrade"

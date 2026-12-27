@@ -20,8 +20,10 @@ Original scripts, manifests, tests and documentation are licensed under Apache-2
 | `patches/kernel/0003-shusky-export-halium-defconfig.patch` | GPL-2.0-or-later | Modifies Google’s GPL-2.0-or-later `BUILD.bazel` |
 | `patches/kernel/0004-shusky-add-halium-module-defconfig.patch` | GPL-2.0-or-later | Modifies Google’s GPL-2.0-or-later `BUILD.bazel` |
 | `patches/kernel/0005-shusky-add-halium-symbol-list.patch` | GPL-2.0-or-later | Modifies Google’s GPL-2.0-or-later `BUILD.bazel` |
+| `patches/kernel/0006-shusky-document-shared-lwis-i2c.patch` | GPL-2.0-only | Modifies Google’s GPL-2.0-only `zuma-shiba-camera.dtsi` |
 | `tests/fixtures/shusky-BUILD.bazel` | GPL-2.0-or-later | Unmodified Google test fixture with retained SPDX header |
 | `tests/fixtures/zuma-constants.bzl` | GPL-2.0-only | Unmodified Google test fixture with retained SPDX header |
+| `tests/fixtures/zuma-shiba-camera.dtsi` | GPL-2.0-only | Unmodified Google test fixture with retained SPDX header |
 
 The corresponding license texts are in `LICENSES/`. Upstream copyright and SPDX headers in modified files must be retained. Fixture provenance and upstream commit hashes are recorded in `tests/fixtures/SOURCE.md`.
 

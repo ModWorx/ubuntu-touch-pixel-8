@@ -16,6 +16,7 @@ apply_patch() {
 }
 
 shusky_build="${KERNEL_DIR}/private/devices/google/shusky/BUILD.bazel"
+shusky_camera_dtsi="${KERNEL_DIR}/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi"
 if grep -q 'name = "halium_defconfig"' "${shusky_build}"; then
     printf 'Already applied: %s\n' "${REPO_ROOT}/patches/kernel/0001-shusky-add-halium-defconfig.patch"
 else
@@ -29,6 +30,7 @@ else
 fi
 apply_patch "${REPO_ROOT}/patches/kernel/0004-shusky-add-halium-module-defconfig.patch"
 apply_patch "${REPO_ROOT}/patches/kernel/0005-shusky-add-halium-symbol-list.patch"
+apply_patch "${REPO_ROOT}/patches/kernel/0006-shusky-document-shared-lwis-i2c.patch"
 install -m 0644 "${REPO_ROOT}/kernel/halium.config" "${KERNEL_DIR}/private/devices/google/shusky/halium.config"
 install -m 0644 "${REPO_ROOT}/kernel/halium-modules.config" "${KERNEL_DIR}/private/devices/google/shusky/halium-modules.config"
 install -m 0644 "${REPO_ROOT}/kernel/halium.symbols" "${KERNEL_DIR}/private/devices/google/shusky/halium.symbols"
@@ -37,3 +39,5 @@ grep -q 'name = "halium_symbols"' "${shusky_build}"
 grep -q '^        "halium-modules.config",$' "${shusky_build}"
 grep -q 'additional_kmi_symbol_lists = \["//build/kernel/kleaf:user_kmi_symbol_lists"\]' "${shusky_build}"
 grep -q '"drivers/bluetooth/hci_vhci.ko"' "${KERNEL_DIR}/private/devices/google/zuma/constants.bzl"
+grep -Fq '/* Shares hsi2c_1 address 0x24 with ois-djinn; keep node-name distinct. */' "${shusky_camera_dtsi}"
+grep -Fq '/* Shares hsi2c_1 address 0x24 with eeprom-djinn; keep node-name distinct. */' "${shusky_camera_dtsi}"

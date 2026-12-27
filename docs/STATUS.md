@@ -5,9 +5,9 @@ Date: 2026-12-26
 | Item | State |
 | --- | --- |
 | Clean source manifests and initial revision pins | Implemented |
-| Original-project and kernel-patch licensing | Implemented; `reuse lint` passed with license and copyright information for 47/47 files after adding the inventory tool and its fixture |
+| Original-project and kernel-patch licensing | Implemented; `reuse lint` passed with license and copyright information for 51/51 files after adding the DTSI patch and fixture |
 | Static manifest, shell, sync, build and patch validation | Passed: `scripts/verify.sh`, including ShellCheck and script fixtures |
-| Kernel patch validation against current AOSP raw files | Passed: all five patches applied cleanly in sequence against the Gitiles raw fixture retrieved on 2026-12-22 |
+| Kernel patch validation against current AOSP raw files | The original five patches passed against the Gitiles raw fixtures retrieved on 2026-12-22. `0006-shusky-document-shared-lwis-i2c.patch` applies and reverses with `git apply` against the exact pinned DTSI fixture (SHA-256 `9a73b053c1974f266c83c7e77290020330f337c067897afbc3373674be5c7002`); the full `patch`-based sequence remains unrun in the sandbox because `patch` is unavailable |
 | Kernel source synchronization | External Podman sync completed; the authoring sandbox remained blocked by HTTP 403 from `gerrit.googlesource.com/git-repo` |
 | Halium source synchronization | External sync and pinned-manifest export completed successfully for 876/876 projects after the manifest-overlay and `--no-pager` corrections |
 | Kernel compilation | Passed externally with 57 actions. `build-kernel.sh` confirmed `boot.img`, `dtbo.img`, `vendor_kernel_boot.img`, `system_dlkm.img` and `vendor_dlkm.img` in `out/shusky/dist` |

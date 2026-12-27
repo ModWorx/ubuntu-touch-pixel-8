@@ -61,6 +61,11 @@ SPDX-FileCopyrightText = "Google LLC and AOSP contributors"
 SPDX-License-Identifier = "GPL-2.0-only"
 
 [[annotations]]
+path = "tests/fixtures/zuma-shiba-camera.dtsi"
+SPDX-FileCopyrightText = "2022 Google LLC"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
 path = "docs/**"
 SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
 SPDX-License-Identifier = "Apache-2.0"
@@ -104,6 +109,11 @@ SPDX-License-Identifier = "GPL-2.0-or-later"
 path = "patches/kernel/0005-shusky-add-halium-symbol-list.patch"
 SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "patches/kernel/0006-shusky-document-shared-lwis-i2c.patch"
+SPDX-FileCopyrightText = "2026 The ubuntu-touch-pixel-8 contributors"
+SPDX-License-Identifier = "GPL-2.0-only"
 
 [[annotations]]
 path = "patches/halium/**"

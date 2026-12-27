@@ -44,7 +44,7 @@ export PATH="$HOME/bin:$PATH"
 ./scripts/build-kernel.sh
 ```
 
-The sync script verifies the top-level manifest against `KERNEL_MANIFEST_REVISION` and writes a fully resolved manifest to `workdir/kernel-pinned.xml` after a successful sync. The build script applies the five kernel patches, installs `halium.config`, `halium-modules.config` and `halium.symbols`, builds the local AOSP kernel with Kleaf and checks for the expected images in `out/shusky/dist`.
+The sync script verifies the top-level manifest against `KERNEL_MANIFEST_REVISION` and writes a fully resolved manifest to `workdir/kernel-pinned.xml` after a successful sync. The build script applies the six kernel patches, installs `halium.config`, `halium-modules.config` and `halium.symbols`, builds the local AOSP kernel with Kleaf and checks for the expected images in `out/shusky/dist`. The sixth patch only adds cross-references documenting that `eeprom-djinn` and `ois-djinn` share `hsi2c_1` address `0x24`; it does not change DT properties or claim runtime validation.
 
 The build uses `--config=use_source_tree_aosp` and `--config=no_download_gki_fips140`. The first configuration selects `@//aosp` and disables prebuilt and signed GKI artifacts through `device.bazelrc`; the second disables the optional prebuilt FIPS module. Do not replace the first configuration with command-line `--use_prebuilt_gki=false`: the Kleaf wrapper interprets that as a build number and enables the prebuilt download instead.
 
