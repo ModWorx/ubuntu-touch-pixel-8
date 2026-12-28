@@ -1,0 +1,10 @@
+Ubuntu Touch for Google Pixel 8 (shiba)
+Copyright 2026 The ubuntu-touch-pixel-8 contributors
+
+Original scripts, manifests, tests and documentation are licensed under Apache-2.0. See LICENSE and REUSE.toml.
+
+The kernel configuration fragment is licensed under GPL-2.0-or-later. The patch to Google’s shusky BUILD.bazel is licensed under GPL-2.0-or-later. The patch to Google’s zuma constants.bzl is licensed under GPL-2.0-only. See LICENSES and docs/LICENSING.md.
+
+Upstream Halium, LineageOS, AOSP and Google kernel components are referenced by the build manifests and retain their respective licenses. Except for the two documented AOSP test fixtures under `tests/fixtures/`, they are not vendored in this repository. No proprietary firmware, vendor blobs or flashable images are included.
+
+This project was written from upstream documentation and source files. It does not copy the earlier Kenneth-Cho-InfoSec Pixel 8 repository that had no repository-wide license.

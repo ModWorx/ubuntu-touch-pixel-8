@@ -1,0 +1,19 @@
+diff --git a/private/devices/google/shusky/BUILD.bazel b/private/devices/google/shusky/BUILD.bazel
+--- a/private/devices/google/shusky/BUILD.bazel
++++ b/private/devices/google/shusky/BUILD.bazel
+@@ -49,8 +49,13 @@
+         # do not sort
+         "//private/devices/google/zuma:defconfig_fragments",
+         "shusky_defconfig",
+-        "halium.config",
+-    ],
++    ],
++)
++
++filegroup(
++    name = "halium_defconfig",
++    srcs = ["halium.config"],
++    visibility = ["//visibility:public"],
+ )
+ 
+ filegroup(

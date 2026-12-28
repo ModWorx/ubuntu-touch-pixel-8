@@ -1,0 +1,19 @@
+diff --git a/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi b/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi
+--- a/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi
++++ b/private/devices/google/shusky/dts/zuma-shiba-camera.dtsi
+@@ -542,6 +542,7 @@
+ 			};
+ 
+ 			/* EEPROM DJINN for BOITATA*/
++			/* Shares hsi2c_1 address 0x24 with ois-djinn; keep node-name distinct. */
+ 			eeprom0: eeprom@0 {
+ 				compatible = "google,lwis-i2c-device";
+ 				/* Device node name */
+@@ -790,6 +791,7 @@
+ 			};
+ 
+ 			/* OIS DJINN for BOITATA*/
++			/* Shares hsi2c_1 address 0x24 with eeprom-djinn; keep node-name distinct. */
+ 			ois0: ois@0 {
+ 				compatible = "google,lwis-i2c-device";
+ 

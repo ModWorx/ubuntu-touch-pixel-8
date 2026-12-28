@@ -1,0 +1,9 @@
+[abi_symbol_list]
+  bt_err
+  hci_alloc_dev_priv
+  hci_free_dev
+  hci_recv_frame
+  hci_register_dev
+  hci_resume_dev
+  hci_suspend_dev
+  hci_unregister_dev
